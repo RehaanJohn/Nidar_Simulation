@@ -85,3 +85,17 @@ TEST(FrameTransforms, RealHoverMessage) {
   // Sanity: PX4 heading was ~96.6 deg (roughly East).
   EXPECT_NEAR(yaw_ned * 180.0 / M_PI, 96.6, 1.0);
 }
+
+#include "garudanex_bridge/px4_topics.hpp"
+
+namespace {
+struct UnversionedMessage {};
+struct VersionZeroMessage { static constexpr unsigned MESSAGE_VERSION = 0; };
+struct VersionedMessage { static constexpr unsigned MESSAGE_VERSION = 2; };
+}
+TEST(Px4Topics, SupportsLegacyAndVersionedMessages) {
+  using garudanex::px4::topicName;
+  EXPECT_EQ(topicName<UnversionedMessage>("/fmu/out/state"), "/fmu/out/state");
+  EXPECT_EQ(topicName<VersionZeroMessage>("/fmu/out/state"), "/fmu/out/state");
+  EXPECT_EQ(topicName<VersionedMessage>("/fmu/out/state"), "/fmu/out/state_v2");
+}

@@ -1,12 +1,6 @@
 # SLAM Toolbox - GarudaNEX mapping mode.
 #
-# Tuned against the MEASURED sensor, not defaults:
-#   270 deg FOV (-2.356 .. +2.356 rad), 0.1 .. 30.0 m, 1080 beams, 30 Hz
-#
-# The 270 deg FOV leaves a 90 deg blind wedge behind the aircraft. Practical
-# consequence: scan matching is weakest when reversing into already-mapped
-# space, and loop closure fires most reliably when re-entering a region facing
-# the same way it was first mapped.
+# Uses a 360-degree planar slice of the 16-ring LiDAR at 10 Hz.
 
 slam_toolbox:
   ros__parameters:

@@ -8,7 +8,7 @@ Collision geometry is NOT modified, so all navigation tuning stays valid.
 import pathlib
 import xml.etree.ElementTree as ET
 
-W = pathlib.Path.home() / 'GarudaNEX/ros2_ws/src/garudanex_sim/worlds'
+W = pathlib.Path(__file__).resolve().parents[1] / 'worlds'
 SRC = W / 'garudanex_facility.sdf'
 DST = W / 'garudanex_facility_pro.sdf'
 NAME = 'garudanex_facility_pro'

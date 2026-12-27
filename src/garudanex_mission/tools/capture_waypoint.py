@@ -12,7 +12,7 @@ from tf2_ros import Buffer, TransformListener
 
 name = sys.argv[1] if len(sys.argv) > 1 else 'wp'
 path = os.path.expanduser(
-    '~/GarudaNEX/ros2_ws/src/garudanex_mission/config/warehouse_inspection.yaml')
+    os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'config/warehouse_inspection.yaml'))
 
 rclpy.init(args=['--ros-args', '-p', 'use_sim_time:=true'])
 node = rclpy.create_node('capture_waypoint',

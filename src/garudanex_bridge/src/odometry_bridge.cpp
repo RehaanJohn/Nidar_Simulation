@@ -16,6 +16,7 @@
 #include <cmath>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp_components/register_node_macro.hpp>
@@ -231,7 +232,6 @@ private:
       tf.transform.translation.y = p_enu.y();
       tf.transform.translation.z = p_enu.z();
       tf.transform.rotation      = out.pose.pose.orientation;
-      tf_broadcaster_->sendTransform(tf);
       if (publish_footprint_) {
         const auto & q = out.pose.pose.orientation;
         const double yaw = std::atan2(2.0 * (q.w * q.z + q.x * q.y),
@@ -247,7 +247,13 @@ private:
         fp.transform.rotation.y    = 0.0;
         fp.transform.rotation.z    = std::sin(yaw * 0.5);
         fp.transform.rotation.w    = std::cos(yaw * 0.5);
-        tf_broadcaster_->sendTransform(fp);
+        // Publish footprint first: Humble SLAM's scan filter waits on the
+        // lidar/base_link chain, then immediately queries base_footprint at
+        // that stamp. Sending base_link first releases scans too early.
+        tf_broadcaster_->sendTransform(
+          std::vector<geometry_msgs::msg::TransformStamped>{fp, tf});
+      } else {
+        tf_broadcaster_->sendTransform(tf);
       }
     }
   }

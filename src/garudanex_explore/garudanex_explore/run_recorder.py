@@ -19,7 +19,7 @@ import tf2_ros
 class Recorder(Node):
     def __init__(self):
         super().__init__('run_recorder')
-        self.declare_parameter('results_dir', '~/GarudaNEX/results/latest')
+        self.declare_parameter('results_dir', os.path.join(os.environ.get('GARUDANEX_WS', os.getcwd()), 'results/latest'))
         self.declare_parameter('collision_threshold', 0.35)
         self.out = os.path.expanduser(self.get_parameter('results_dir').value)
         self.cth = self.get_parameter('collision_threshold').value

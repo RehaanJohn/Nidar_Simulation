@@ -31,4 +31,5 @@
   <export>
     <build_type>ament_cmake</build_type>
   </export>
+  <exec_depend>ament_index_python</exec_depend>
 </package>

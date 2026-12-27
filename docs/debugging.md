@@ -1,5 +1,9 @@
 # Silent failure classes
 
+**Historical Jazzy/Harmonic notes:** lifecycle setup and automatic climb advice
+below do not apply to Humble/Fortress. Use RUNBOOK.md for current commands.
+Humble SLAM runs as a regular node, and takeoff is a PX4 console action.
+
 Sixteen failures encountered building GarudaNEX where every health check
 reported green and nothing worked. Each entry is symptom, cause, fix.
 
@@ -104,3 +108,15 @@ reported green and nothing worked. Each entry is symptom, cause, fix.
   slice sat at floor level and saw nothing.
 - **Fix** Explorer climbs or descends to cruise altitude before exploring, and
   holds altitude on completion by default.
+
+### Humble: scans arrive but SLAM cannot compute odometry pose
+
+Publish `odom -> base_footprint` before `odom -> base_link` in the same TF
+message. Humble's scan filter waits for the lidar chain; sending base_link
+first can release a scan before the sibling footprint transform arrives.
+
+### Fortress: 16 symmetric LiDAR rings shorten the planar scan
+
+Keep a horizontal ring in the 16-ring model: -14 through +16 degrees in
+2-degree steps. A symmetric even ring count excludes zero elevation and
+rejects long returns when flattened with a narrow height band.

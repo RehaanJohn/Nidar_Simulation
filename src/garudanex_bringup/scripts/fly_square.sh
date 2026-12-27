@@ -3,10 +3,10 @@
 #
 
 # --- PREFLIGHT: refuse to fly into a dead graph -----------------------------
-_nav=$(timeout 5 ros2 topic echo /fmu/out/vehicle_status_v1 --once \
+_nav=$(timeout 5 ros2 topic echo /fmu/out/vehicle_status --once \
         --qos-reliability best_effort --qos-durability transient_local \
         --field nav_state 2>/dev/null | head -1)
-_arm=$(timeout 5 ros2 topic echo /fmu/out/vehicle_status_v1 --once \
+_arm=$(timeout 5 ros2 topic echo /fmu/out/vehicle_status --once \
         --qos-reliability best_effort --qos-durability transient_local \
         --field arming_state 2>/dev/null | head -1)
 if [ "${_arm}" != "2" ] || [ "${_nav}" != "14" ]; then
@@ -35,7 +35,7 @@ YAW_RATE=0.4          # rad/s
 TURN=$(python3 -c "print(round(1.5708/${YAW_RATE}, 2))")   # 90 deg
 
 pub() {  # pub <duration> <vx> <vy> <wz>
-  timeout "$1" ros2 topic pub -r 20 /cmd_vel geometry_msgs/msg/Twist \
+  timeout "$1" ros2 topic pub -r 20 /cmd_vel_nav geometry_msgs/msg/Twist \
     "{linear: {x: $2, y: $3, z: 0.0}, angular: {x: 0.0, y: 0.0, z: $4}}" \
     >/dev/null 2>&1 || true
 }

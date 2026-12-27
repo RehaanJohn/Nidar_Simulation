@@ -10,8 +10,8 @@ Emits:
 """
 import os, math
 
-PX4 = os.path.expanduser('~/PX4-Autopilot')
-PKG = os.path.expanduser('~/GarudaNEX/ros2_ws/src/garudanex_sim')
+PX4 = os.environ.get('PX4_DIR', os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../..', '.deps/PX4-Autopilot')))
+PKG = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(PX4, 'Tools/simulation/gz/worlds/default.sdf')
 OUT = os.path.join(PKG, 'worlds', 'garudanex_warehouse.sdf')
 SVG = os.path.join(PKG, 'docs', 'warehouse_floorplan.svg')
@@ -113,7 +113,8 @@ for g, items in groups.items():
         blob += LINK.format(cz=b['sz']/2, c=colour(g), **b)
     blob += '    </model>\n'
 
-sdf = open(SRC).read()
+sdf = open(SRC).read().replace('1.9', '1.8').replace('gz-sim-', 'ignition-gazebo-').replace('gz::sim::', 'ignition::gazebo::').replace('GzScene3D', 'MinimalScene').replace('gz-gui', 'ignition-gui')
+sdf = sdf.replace("<world name='default'>", '<world name="default">')
 assert '<world name="default">' in sdf, 'unexpected default.sdf layout'
 sdf = sdf.replace('<world name="default">', '<world name="garudanex_warehouse">', 1)
 i = sdf.rfind('</world>')

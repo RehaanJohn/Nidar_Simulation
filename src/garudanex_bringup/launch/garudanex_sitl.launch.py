@@ -12,6 +12,7 @@ everywhere. The principled fix is a small lifecycle node that polls for the
 first /fmu/out message and then triggers downstream activation.
 """
 
+import os
 from launch import LaunchDescription
 from launch.actions import (DeclareLaunchArgument, ExecuteProcess,
                             IncludeLaunchDescription, TimerAction)
@@ -32,13 +33,13 @@ def generate_launch_description():
 
     return LaunchDescription([
         DeclareLaunchArgument('use_sim_time', default_value='true'),
-        DeclareLaunchArgument('world', default_value='walls'),
+        DeclareLaunchArgument('world', default_value='garudanex_facility'),
         DeclareLaunchArgument('slam', default_value='true',
                               description='Run SLAM Toolbox in mapping mode'),
 
         # T+0: DDS agent and the Gazebo bridge (which produces /clock).
         ExecuteProcess(
-            cmd=['MicroXRCEAgent', 'udp4', '-p', '8888'],
+            cmd=[os.environ.get('MICRO_XRCE_AGENT', 'MicroXRCEAgent'), 'udp4', '-p', '8888'],
             name='uxrce_dds_agent', output='screen',
         ),
         IncludeLaunchDescription(
@@ -62,6 +63,13 @@ def generate_launch_description():
                                           'bridge.launch.py'])),
                 launch_arguments={'use_sim_time': use_sim_time}.items(),
             ),
+        ]),
+
+        TimerAction(period=4.0, actions=[
+            IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(PathJoinSubstitution([
+                    pkg_sim, 'launch', 'perception_3d.launch.py'])),
+                launch_arguments={'world': world}.items()),
         ]),
 
         # T+9: SLAM. Deliberately after the bridges - it needs odom->base_link

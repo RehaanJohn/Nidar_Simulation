@@ -22,8 +22,16 @@ def generate_launch_description():
         package='ros_gz_bridge', executable='parameter_bridge',
         name='garudanex_points_bridge', output='screen',
         parameters=[{'use_sim_time': True}],
-        arguments=[[*gz_points, '@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked']],
-        remappings=[(gz_points, '/points_raw')],
+        arguments=[[*gz_points, '@sensor_msgs/msg/PointCloud2[ignition.msgs.PointCloudPacked']],
+        remappings=[(gz_points, '/points_gazebo')],
+    )
+
+    # Fortress sensor frame IDs are scoped simulator names. Relay the cloud
+    # with the URDF sensor frame before any TF-dependent consumer sees it.
+    relay = Node(
+        package='garudanex_bridge', executable='pointcloud_frame_relay_node',
+        name='garudanex_pointcloud_frame_relay', output='screen',
+        parameters=[{'use_sim_time': True}],
     )
 
     flatten = Node(
@@ -59,5 +67,5 @@ def generate_launch_description():
         DeclareLaunchArgument('world', default_value='garudanex_facility'),
         DeclareLaunchArgument('model', default_value='x500_lidar_2d_0'),
         DeclareLaunchArgument('sensor', default_value='garudanex_lidar_3d'),
-        bridge, flatten, octomap,
+        bridge, relay, flatten, octomap,
     ])

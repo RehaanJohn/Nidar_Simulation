@@ -5,7 +5,7 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
-run = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser('~/GarudaNEX/results/BEST_RUN')
+run = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.environ.get('GARUDANEX_WS', os.getcwd()), 'results/latest')
 with open(os.path.join(run, 'metrics.csv')) as f:
     rows = list(csv.DictReader(f))
 d = {c: np.array([float(r[c]) for r in rows]) for c in rows[0]}

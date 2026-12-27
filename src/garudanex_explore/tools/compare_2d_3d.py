@@ -7,16 +7,16 @@ we compute its vertical extent, then ask:
   * 3D  : does it fall inside the 16-ring vertical FOV at working range?
 """
 import os, sys, csv, math
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[3]
 import xml.etree.ElementTree as ET
 import numpy as np
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
-SDF = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser(
-    '~/GarudaNEX/ros2_ws/src/garudanex_sim/worlds/garudanex_facility.sdf')
-OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.expanduser(
-    '~/GarudaNEX/results/BEST_RUN')
+SDF = sys.argv[1] if len(sys.argv) > 1 else str(ROOT / 'src/garudanex_sim/worlds/garudanex_facility.sdf')
+OUT = sys.argv[2] if len(sys.argv) > 2 else str(ROOT / 'results/latest')
 
 CRUISE   = 1.5     # explorer cruise altitude (m)
 HALF     = 0.25    # pointcloud_to_laserscan height band (m)

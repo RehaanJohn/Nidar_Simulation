@@ -1,0 +1,789 @@
+diff --git a/ROMFS/px4fmu_common/init.d-posix/px4-rc.simulator b/ROMFS/px4fmu_common/init.d-posix/px4-rc.simulator
+index 1f4693d4c1..c05c857cf8 100644
+--- a/ROMFS/px4fmu_common/init.d-posix/px4-rc.simulator
++++ b/ROMFS/px4fmu_common/init.d-posix/px4-rc.simulator
+@@ -46,17 +46,13 @@ elif [ "$PX4_SIMULATOR" = "gz" ] || [ "$(param show -q SIM_GZ_EN)" -eq "1" ]; th
+ 		. ../gz_env.sh
+ 	fi
+ 
+-	# "gz sim" only avaiilable in Garden and later
+-	GZ_SIM_VERSIONS=$(gz sim --versions 2>&1)
+-	if [ $? -eq 0 ] && [ "${GZ_SIM_VERSIONS}" != "" ]
+-	then
+-		# "gz sim" from Garden on
+-		gz_command="gz"
+-		gz_sub_command="sim"
+-	else
+-		echo "ERROR [init] Gazebo gz please install gz-garden"
++	# GarudaNEX pins Fortress; never select another installed simulator.
++	if ! ign gazebo --versions 2>/dev/null | grep -q '^6\.'; then
++		echo "ERROR [init] Gazebo Fortress 6 is required"
+ 		exit 1
+ 	fi
++	gz_command="ign"
++	gz_sub_command="gazebo"
+ 
+ 	# look for running ${gz_command} gazebo world
+ 	gz_world=$( ${gz_command} topic -l | grep -m 1 -e "/world/.*/clock" | sed 's/\/world\///g; s/\/clock//g' )
+diff --git a/Tools/simulation/gz/models/px4vision/model.sdf b/Tools/simulation/gz/models/px4vision/model.sdf
+index 630e8d6c51..f30d0a4ef4 100644
+--- a/Tools/simulation/gz/models/px4vision/model.sdf
++++ b/Tools/simulation/gz/models/px4vision/model.sdf
+@@ -1,5 +1,5 @@
+ <?xml version="1.0" encoding="UTF-8"?>
+-<sdf version='1.9'>
++<sdf version='1.8'>
+   <model name='px4vision'>
+   <include>
+     <uri>
+diff --git a/Tools/simulation/gz/models/rc_cessna/model.sdf b/Tools/simulation/gz/models/rc_cessna/model.sdf
+index 099ed777ec..9fdb138b3e 100644
+--- a/Tools/simulation/gz/models/rc_cessna/model.sdf
++++ b/Tools/simulation/gz/models/rc_cessna/model.sdf
+@@ -1,5 +1,5 @@
+ <?xml version="1.0"?>
+-<sdf version='1.9'>
++<sdf version='1.8'>
+   <model name='rc_cessna'>
+     <pose>0 0 0.246 0 0 0</pose>
+     <link name='base_link'>
+@@ -671,7 +671,7 @@
+         </dynamics>
+       </axis>
+     </joint>
+-    <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
++    <plugin filename="ignition-gazebo-lift-drag-system" name="ignition::gazebo::systems::LiftDrag">
+       <a0>0.05984281113</a0>
+       <cla>4.752798721</cla>
+       <cda>0.6417112299</cda>
+@@ -690,12 +690,12 @@
+       <control_joint_rad_to_cl>-0.3</control_joint_rad_to_cl>
+     </plugin>
+     <plugin
+-      filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
++      filename="ignition-gazebo-joint-position-controller-system" name="ignition::gazebo::systems::JointPositionController">
+       <joint_name>servo_0</joint_name>
+       <sub_topic>servo_0</sub_topic>
+       <p_gain>10.0</p_gain>
+     </plugin>
+-    <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
++    <plugin filename="ignition-gazebo-lift-drag-system" name="ignition::gazebo::systems::LiftDrag">
+       <a0>0.05984281113</a0>
+       <cla>4.752798721</cla>
+       <cda>0.6417112299</cda>
+@@ -714,12 +714,12 @@
+       <control_joint_rad_to_cl>-0.3</control_joint_rad_to_cl>
+     </plugin>
+     <plugin
+-      filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
++      filename="ignition-gazebo-joint-position-controller-system" name="ignition::gazebo::systems::JointPositionController">
+       <joint_name>servo_1</joint_name>
+       <sub_topic>servo_1</sub_topic>
+       <p_gain>10.0</p_gain>
+     </plugin>
+-    <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
++    <plugin filename="ignition-gazebo-lift-drag-system" name="ignition::gazebo::systems::LiftDrag">
+       <a0>0.05984281113</a0>
+       <cla>4.752798721</cla>
+       <cda>0.6417112299</cda>
+@@ -737,7 +737,7 @@
+       <control_joint_name>left_flap_joint</control_joint_name>
+       <control_joint_rad_to_cl>-0.1</control_joint_rad_to_cl>
+     </plugin>
+-    <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
++    <plugin filename="ignition-gazebo-lift-drag-system" name="ignition::gazebo::systems::LiftDrag">
+       <a0>0.05984281113</a0>
+       <cla>4.752798721</cla>
+       <cda>0.6417112299</cda>
+@@ -755,7 +755,7 @@
+       <control_joint_name>right_flap_joint</control_joint_name>
+       <control_joint_rad_to_cl>-0.1</control_joint_rad_to_cl>
+     </plugin>
+-    <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
++    <plugin filename="ignition-gazebo-lift-drag-system" name="ignition::gazebo::systems::LiftDrag">
+       <a0>-0.2</a0>
+       <cla>4.752798721</cla>
+       <cda>0.6417112299</cda>
+@@ -774,12 +774,12 @@
+       <control_joint_rad_to_cl>-4.0</control_joint_rad_to_cl>
+     </plugin>
+     <plugin
+-      filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
++      filename="ignition-gazebo-joint-position-controller-system" name="ignition::gazebo::systems::JointPositionController">
+       <joint_name>servo_2</joint_name>
+       <sub_topic>servo_2</sub_topic>
+       <p_gain>10.0</p_gain>
+     </plugin>
+-    <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
++    <plugin filename="ignition-gazebo-lift-drag-system" name="ignition::gazebo::systems::LiftDrag">
+       <a0>0.0</a0>
+       <cla>4.752798721</cla>
+       <cda>0.6417112299</cda>
+@@ -798,12 +798,12 @@
+       <control_joint_rad_to_cl>0.8</control_joint_rad_to_cl>
+     </plugin>
+     <plugin
+-      filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
++      filename="ignition-gazebo-joint-position-controller-system" name="ignition::gazebo::systems::JointPositionController">
+       <joint_name>rudder_joint</joint_name>
+       <sub_topic>servo_3</sub_topic>
+       <p_gain>10.0</p_gain>
+     </plugin>
+-    <plugin filename="gz-sim-multicopter-motor-model-system" name="gz::sim::systems::MulticopterMotorModel">
++    <plugin filename="ignition-gazebo-multicopter-motor-model-system" name="ignition::gazebo::systems::MulticopterMotorModel">
+       <jointName>rotor_puller_joint</jointName>
+       <linkName>rotor_puller</linkName>
+       <turningDirection>cw</turningDirection>
+diff --git a/Tools/simulation/gz/models/standard_vtol/model.sdf b/Tools/simulation/gz/models/standard_vtol/model.sdf
+index 61f9d14d18..57ea78db1b 100644
+--- a/Tools/simulation/gz/models/standard_vtol/model.sdf
++++ b/Tools/simulation/gz/models/standard_vtol/model.sdf
+@@ -594,7 +594,7 @@
+         </ode>
+       </physics>
+     </joint>
+-    <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
++    <plugin filename="ignition-gazebo-lift-drag-system" name="ignition::gazebo::systems::LiftDrag">
+       <a0>0.05984281113</a0>
+       <cla>4.752798721</cla>
+       <cda>0.6417112299</cda>
+@@ -613,11 +613,11 @@
+       <control_joint_rad_to_cl>-1.0</control_joint_rad_to_cl>
+     </plugin>
+     <plugin
+-      filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
++      filename="ignition-gazebo-joint-position-controller-system" name="ignition::gazebo::systems::JointPositionController">
+       <joint_name>servo_0</joint_name>
+       <sub_topic>servo_0</sub_topic>
+     </plugin>
+-    <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
++    <plugin filename="ignition-gazebo-lift-drag-system" name="ignition::gazebo::systems::LiftDrag">
+       <a0>0.05984281113</a0>
+       <cla>4.752798721</cla>
+       <cda>0.6417112299</cda>
+@@ -636,11 +636,11 @@
+       <control_joint_rad_to_cl>-1.0</control_joint_rad_to_cl>
+     </plugin>
+     <plugin
+-      filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
++      filename="ignition-gazebo-joint-position-controller-system" name="ignition::gazebo::systems::JointPositionController">
+       <joint_name>servo_1</joint_name>
+       <sub_topic>servo_1</sub_topic>
+     </plugin>
+-    <plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
++    <plugin filename="ignition-gazebo-lift-drag-system" name="ignition::gazebo::systems::LiftDrag">
+       <a0>-0.2</a0>
+       <cla>4.752798721</cla>
+       <cda>0.6417112299</cda>
+@@ -660,11 +660,11 @@
+       <control_joint_rad_to_cl>-12.0</control_joint_rad_to_cl>
+     </plugin>
+     <plugin
+-      filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
++      filename="ignition-gazebo-joint-position-controller-system" name="ignition::gazebo::systems::JointPositionController">
+       <joint_name>servo_2</joint_name>
+       <sub_topic>servo_2</sub_topic>
+     </plugin>
+-    <plugin filename="gz-sim-multicopter-motor-model-system" name="gz::sim::systems::MulticopterMotorModel">
++    <plugin filename="ignition-gazebo-multicopter-motor-model-system" name="ignition::gazebo::systems::MulticopterMotorModel">
+       <jointName>rotor_0_joint</jointName>
+       <linkName>rotor_0</linkName>
+       <turningDirection>ccw</turningDirection>
+@@ -680,7 +680,7 @@
+       <rotorVelocitySlowdownSim>20</rotorVelocitySlowdownSim>
+       <motorType>velocity</motorType>
+     </plugin>
+-    <plugin filename="gz-sim-multicopter-motor-model-system" name="gz::sim::systems::MulticopterMotorModel">
++    <plugin filename="ignition-gazebo-multicopter-motor-model-system" name="ignition::gazebo::systems::MulticopterMotorModel">
+       <jointName>rotor_1_joint</jointName>
+       <linkName>rotor_1</linkName>
+       <turningDirection>ccw</turningDirection>
+@@ -697,8 +697,8 @@
+       <motorType>velocity</motorType>
+     </plugin>
+     <plugin
+-      filename="gz-sim-multicopter-motor-model-system"
+-      name="gz::sim::systems::MulticopterMotorModel">
++      filename="ignition-gazebo-multicopter-motor-model-system"
++      name="ignition::gazebo::systems::MulticopterMotorModel">
+       <jointName>rotor_2_joint</jointName>
+       <linkName>rotor_2</linkName>
+       <turningDirection>cw</turningDirection>
+@@ -715,8 +715,8 @@
+       <motorType>velocity</motorType>
+     </plugin>
+     <plugin
+-      filename="gz-sim-multicopter-motor-model-system"
+-      name="gz::sim::systems::MulticopterMotorModel">
++      filename="ignition-gazebo-multicopter-motor-model-system"
++      name="ignition::gazebo::systems::MulticopterMotorModel">
+       <jointName>rotor_3_joint</jointName>
+       <linkName>rotor_3</linkName>
+       <turningDirection>cw</turningDirection>
+@@ -733,8 +733,8 @@
+       <motorType>velocity</motorType>
+     </plugin>
+     <plugin
+-      filename="gz-sim-multicopter-motor-model-system"
+-      name="gz::sim::systems::MulticopterMotorModel">
++      filename="ignition-gazebo-multicopter-motor-model-system"
++      name="ignition::gazebo::systems::MulticopterMotorModel">
+       <jointName>rotor_puller_joint</jointName>
+       <linkName>rotor_puller</linkName>
+       <turningDirection>cw</turningDirection>
+diff --git a/Tools/simulation/gz/models/x500/model.sdf b/Tools/simulation/gz/models/x500/model.sdf
+index b544e01d49..6c5bd2c69e 100644
+--- a/Tools/simulation/gz/models/x500/model.sdf
++++ b/Tools/simulation/gz/models/x500/model.sdf
+@@ -1,5 +1,5 @@
+ <?xml version="1.0" encoding="UTF-8"?>
+-<sdf version='1.9'>
++<sdf version='1.8'>
+   <model name='x500'>
+     <pose>0 0 .24 0 0 0</pose>
+     <self_collide>false</self_collide>
+@@ -520,7 +520,7 @@
+         </dynamics>
+       </axis>
+     </joint>
+-   <plugin filename="gz-sim-multicopter-motor-model-system" name="gz::sim::systems::MulticopterMotorModel">
++   <plugin filename="ignition-gazebo-multicopter-motor-model-system" name="ignition::gazebo::systems::MulticopterMotorModel">
+       <jointName>rotor_0_joint</jointName>
+       <linkName>rotor_0</linkName>
+       <turningDirection>ccw</turningDirection>
+@@ -536,7 +536,7 @@
+       <rotorVelocitySlowdownSim>10</rotorVelocitySlowdownSim>
+       <motorType>velocity</motorType>
+     </plugin>
+-    <plugin filename="gz-sim-multicopter-motor-model-system" name="gz::sim::systems::MulticopterMotorModel">
++    <plugin filename="ignition-gazebo-multicopter-motor-model-system" name="ignition::gazebo::systems::MulticopterMotorModel">
+       <jointName>rotor_1_joint</jointName>
+       <linkName>rotor_1</linkName>
+       <turningDirection>ccw</turningDirection>
+@@ -552,7 +552,7 @@
+       <rotorVelocitySlowdownSim>10</rotorVelocitySlowdownSim>
+       <motorType>velocity</motorType>
+     </plugin>
+-    <plugin filename="gz-sim-multicopter-motor-model-system" name="gz::sim::systems::MulticopterMotorModel">
++    <plugin filename="ignition-gazebo-multicopter-motor-model-system" name="ignition::gazebo::systems::MulticopterMotorModel">
+       <jointName>rotor_2_joint</jointName>
+       <linkName>rotor_2</linkName>
+       <turningDirection>cw</turningDirection>
+@@ -568,7 +568,7 @@
+       <rotorVelocitySlowdownSim>10</rotorVelocitySlowdownSim>
+       <motorType>velocity</motorType>
+     </plugin>
+-    <plugin filename="gz-sim-multicopter-motor-model-system" name="gz::sim::systems::MulticopterMotorModel">
++    <plugin filename="ignition-gazebo-multicopter-motor-model-system" name="ignition::gazebo::systems::MulticopterMotorModel">
+       <jointName>rotor_3_joint</jointName>
+       <linkName>rotor_3</linkName>
+       <turningDirection>cw</turningDirection>
+diff --git a/Tools/simulation/gz/models/x500_depth/model.sdf b/Tools/simulation/gz/models/x500_depth/model.sdf
+index 47fa322f64..d3bfd41df6 100644
+--- a/Tools/simulation/gz/models/x500_depth/model.sdf
++++ b/Tools/simulation/gz/models/x500_depth/model.sdf
+@@ -1,5 +1,5 @@
+ <?xml version="1.0" encoding="UTF-8"?>
+-<sdf version='1.9'>
++<sdf version='1.8'>
+   <model name='x500-Depth'>
+     <include merge='true'>
+       <uri>x500</uri>
+diff --git a/Tools/simulation/gz/models/x500_vision/model.sdf b/Tools/simulation/gz/models/x500_vision/model.sdf
+index 75f30e440d..24f42ad77a 100644
+--- a/Tools/simulation/gz/models/x500_vision/model.sdf
++++ b/Tools/simulation/gz/models/x500_vision/model.sdf
+@@ -1,12 +1,12 @@
+ <?xml version="1.0" encoding="UTF-8"?>
+-<sdf version='1.9'>
++<sdf version='1.8'>
+   <model name='x500-vision'>
+     <include merge='true'>
+       <uri>x500</uri>
+     </include>
+       <plugin
+-        filename="gz-sim-odometry-publisher-system"
+-        name="gz::sim::systems::OdometryPublisher">
++        filename="ignition-gazebo-odometry-publisher-system"
++        name="ignition::gazebo::systems::OdometryPublisher">
+         <dimensions>3</dimensions>
+       </plugin>
+   </model>
+diff --git a/Tools/simulation/gz/worlds/default.sdf b/Tools/simulation/gz/worlds/default.sdf
+index 4b6f384002..b7f6b7a762 100644
+--- a/Tools/simulation/gz/worlds/default.sdf
++++ b/Tools/simulation/gz/worlds/default.sdf
+@@ -1,26 +1,26 @@
+-<sdf version='1.9'>
++<sdf version='1.8'>
+   <world name='default'>
+     <physics type="ode">
+       <max_step_size>0.004</max_step_size>
+       <real_time_factor>1.0</real_time_factor>
+       <real_time_update_rate>250</real_time_update_rate>
+     </physics>
+-    <plugin name='gz::sim::systems::Physics' filename='gz-sim-physics-system'/>
+-    <plugin name='gz::sim::systems::UserCommands' filename='gz-sim-user-commands-system'/>
+-    <plugin name='gz::sim::systems::SceneBroadcaster' filename='gz-sim-scene-broadcaster-system'/>
+-    <plugin name='gz::sim::systems::Contact' filename='gz-sim-contact-system'/>
+-    <plugin name='gz::sim::systems::Imu' filename='gz-sim-imu-system'/>
+-    <plugin name='gz::sim::systems::AirPressure' filename='gz-sim-air-pressure-system'/>
+-    <plugin name='gz::sim::systems::Sensors' filename='gz-sim-sensors-system'>
++    <plugin name='ignition::gazebo::systems::Physics' filename='ignition-gazebo-physics-system'/>
++    <plugin name='ignition::gazebo::systems::UserCommands' filename='ignition-gazebo-user-commands-system'/>
++    <plugin name='ignition::gazebo::systems::SceneBroadcaster' filename='ignition-gazebo-scene-broadcaster-system'/>
++    <plugin name='ignition::gazebo::systems::Contact' filename='ignition-gazebo-contact-system'/>
++    <plugin name='ignition::gazebo::systems::Imu' filename='ignition-gazebo-imu-system'/>
++    <plugin name='ignition::gazebo::systems::AirPressure' filename='ignition-gazebo-air-pressure-system'/>
++    <plugin name='ignition::gazebo::systems::Sensors' filename='ignition-gazebo-sensors-system'>
+       <render_engine>ogre2</render_engine>
+     </plugin>
+     <gui fullscreen='false'>
+-      <plugin name='3D View' filename='GzScene3D'>
+-        <gz-gui>
++      <plugin name='3D View' filename='MinimalScene'>
++        <ignition-gui>
+           <title>3D View</title>
+           <property type='bool' key='showTitleBar'>0</property>
+           <property type='string' key='state'>docked</property>
+-        </gz-gui>
++        </ignition-gui>
+         <engine>ogre2</engine>
+         <scene>scene</scene>
+         <ambient_light>0.5984631152222222 0.5984631152222222 0.5984631152222222</ambient_light>
+@@ -28,7 +28,7 @@
+         <camera_pose>-6 0 6 0 0.5 0</camera_pose>
+       </plugin>
+       <plugin name='World control' filename='WorldControl'>
+-        <gz-gui>
++        <ignition-gui>
+           <title>World control</title>
+           <property type='bool' key='showTitleBar'>0</property>
+           <property type='bool' key='resizable'>0</property>
+@@ -40,13 +40,13 @@
+             <line own='left' target='left'/>
+             <line own='bottom' target='bottom'/>
+           </anchors>
+-        </gz-gui>
++        </ignition-gui>
+         <play_pause>1</play_pause>
+         <step>1</step>
+         <start_paused>1</start_paused>
+       </plugin>
+       <plugin name='World stats' filename='WorldStats'>
+-        <gz-gui>
++        <ignition-gui>
+           <title>World stats</title>
+           <property type='bool' key='showTitleBar'>0</property>
+           <property type='bool' key='resizable'>0</property>
+@@ -58,7 +58,7 @@
+             <line own='right' target='right'/>
+             <line own='bottom' target='bottom'/>
+           </anchors>
+-        </gz-gui>
++        </ignition-gui>
+         <sim_time>1</sim_time>
+         <real_time>1</real_time>
+         <real_time_factor>1</real_time_factor>
+diff --git a/src/modules/simulation/gz_bridge/CMakeLists.txt b/src/modules/simulation/gz_bridge/CMakeLists.txt
+index 8462dec6d3..ce1e33fefb 100644
+--- a/src/modules/simulation/gz_bridge/CMakeLists.txt
++++ b/src/modules/simulation/gz_bridge/CMakeLists.txt
+@@ -31,14 +31,10 @@
+ #
+ ############################################################################
+ 
+-# Find the gz_Transport library
+-find_package(gz-transport
+-	#REQUIRED COMPONENTS core
+-	NAMES
+-		#ignition-transport11 # IGN (Fortress and earlier) no longer supported
+-		gz-transport12
+-	#QUIET
+-)
++# GarudaNEX Fortress-only transport dependency.
++find_package(ignition-transport11 REQUIRED)
++set(gz-transport_FOUND TRUE)
++set(gz-transport_VERSION_MAJOR 11)
+ 
+ if(gz-transport_FOUND)
+ 
+diff --git a/src/modules/simulation/gz_bridge/GZBridge.cpp b/src/modules/simulation/gz_bridge/GZBridge.cpp
+index 7b94bd63bd..0a454184e8 100644
+--- a/src/modules/simulation/gz_bridge/GZBridge.cpp
++++ b/src/modules/simulation/gz_bridge/GZBridge.cpp
+@@ -71,7 +71,7 @@ int GZBridge::init()
+ 	if (!_model_sim.empty()) {
+ 
+ 		// service call to create model
+-		gz::msgs::EntityFactory req{};
++		ignition::msgs::EntityFactory req{};
+ 		req.set_sdf_filename(_model_sim + "/model.sdf");
+ 
+ 		req.set_name(_model_name); // New name for the entity, overrides the name on the SDF.
+@@ -95,16 +95,16 @@ int GZBridge::init()
+ 				model_pose_v.push_back(0.0);
+ 			}
+ 
+-			gz::msgs::Pose *p = req.mutable_pose();
+-			gz::msgs::Vector3d *position = p->mutable_position();
++			ignition::msgs::Pose *p = req.mutable_pose();
++			ignition::msgs::Vector3d *position = p->mutable_position();
+ 			position->set_x(model_pose_v[0]);
+ 			position->set_y(model_pose_v[1]);
+ 			position->set_z(model_pose_v[2]);
+ 
+-			gz::math::Quaterniond q(model_pose_v[3], model_pose_v[4], model_pose_v[5]);
++			ignition::math::Quaterniond q(model_pose_v[3], model_pose_v[4], model_pose_v[5]);
+ 
+ 			q.Normalize();
+-			gz::msgs::Quaternion *orientation = p->mutable_orientation();
++			ignition::msgs::Quaternion *orientation = p->mutable_orientation();
+ 			orientation->set_x(q.X());
+ 			orientation->set_y(q.Y());
+ 			orientation->set_z(q.Z());
+@@ -112,7 +112,7 @@ int GZBridge::init()
+ 		}
+ 
+ 		//world/$WORLD/create service.
+-		gz::msgs::Boolean rep;
++		ignition::msgs::Boolean rep;
+ 		bool result;
+ 		std::string create_service = "/world/" + _world_name + "/create";
+ 
+@@ -334,7 +334,7 @@ bool GZBridge::updateClock(const uint64_t tv_sec, const uint64_t tv_nsec)
+ 	return false;
+ }
+ 
+-void GZBridge::clockCallback(const gz::msgs::Clock &clock)
++void GZBridge::clockCallback(const ignition::msgs::Clock &clock)
+ {
+ 	pthread_mutex_lock(&_node_mutex);
+ 
+@@ -347,7 +347,7 @@ void GZBridge::clockCallback(const gz::msgs::Clock &clock)
+ 	pthread_mutex_unlock(&_node_mutex);
+ }
+ 
+-void GZBridge::barometerCallback(const gz::msgs::FluidPressure &air_pressure)
++void GZBridge::barometerCallback(const ignition::msgs::FluidPressure &air_pressure)
+ {
+ 	if (hrt_absolute_time() == 0) {
+ 		return;
+@@ -371,7 +371,7 @@ void GZBridge::barometerCallback(const gz::msgs::FluidPressure &air_pressure)
+ }
+ 
+ #if 0
+-void GZBridge::airspeedCallback(const gz::msgs::AirSpeedSensor &air_speed)
++void GZBridge::airspeedCallback(const ignition::msgs::AirSpeedSensor &air_speed)
+ {
+ 	if (hrt_absolute_time() == 0) {
+ 		return;
+@@ -398,7 +398,7 @@ void GZBridge::airspeedCallback(const gz::msgs::AirSpeedSensor &air_speed)
+ }
+ #endif
+ 
+-void GZBridge::imuCallback(const gz::msgs::IMU &imu)
++void GZBridge::imuCallback(const ignition::msgs::IMU &imu)
+ {
+ 	if (hrt_absolute_time() == 0) {
+ 		return;
+@@ -413,9 +413,9 @@ void GZBridge::imuCallback(const gz::msgs::IMU &imu)
+ 	}
+ 
+ 	// FLU -> FRD
+-	static const auto q_FLU_to_FRD = gz::math::Quaterniond(0, 1, 0, 0);
++	static const auto q_FLU_to_FRD = ignition::math::Quaterniond(0, 1, 0, 0);
+ 
+-	gz::math::Vector3d accel_b = q_FLU_to_FRD.RotateVector(gz::math::Vector3d(
++	ignition::math::Vector3d accel_b = q_FLU_to_FRD.RotateVector(ignition::math::Vector3d(
+ 					     imu.linear_acceleration().x(),
+ 					     imu.linear_acceleration().y(),
+ 					     imu.linear_acceleration().z()));
+@@ -438,7 +438,7 @@ void GZBridge::imuCallback(const gz::msgs::IMU &imu)
+ 	_sensor_accel_pub.publish(sensor_accel);
+ 
+ 
+-	gz::math::Vector3d gyro_b = q_FLU_to_FRD.RotateVector(gz::math::Vector3d(
++	ignition::math::Vector3d gyro_b = q_FLU_to_FRD.RotateVector(ignition::math::Vector3d(
+ 					    imu.angular_velocity().x(),
+ 					    imu.angular_velocity().y(),
+ 					    imu.angular_velocity().z()));
+@@ -463,7 +463,7 @@ void GZBridge::imuCallback(const gz::msgs::IMU &imu)
+ 	pthread_mutex_unlock(&_node_mutex);
+ }
+ 
+-void GZBridge::poseInfoCallback(const gz::msgs::Pose_V &pose)
++void GZBridge::poseInfoCallback(const ignition::msgs::Pose_V &pose)
+ {
+ 	if (hrt_absolute_time() == 0) {
+ 		return;
+@@ -483,17 +483,17 @@ void GZBridge::poseInfoCallback(const gz::msgs::Pose_V &pose)
+ 			const double dt = math::constrain((time_us - _timestamp_prev) * 1e-6, 0.001, 0.1);
+ 			_timestamp_prev = time_us;
+ 
+-			gz::msgs::Vector3d pose_position = pose.pose(p).position();
+-			gz::msgs::Quaternion pose_orientation = pose.pose(p).orientation();
++			ignition::msgs::Vector3d pose_position = pose.pose(p).position();
++			ignition::msgs::Quaternion pose_orientation = pose.pose(p).orientation();
+ 
+ 			// ground truth
+-			gz::math::Quaterniond q_gr = gz::math::Quaterniond(
++			ignition::math::Quaterniond q_gr = ignition::math::Quaterniond(
+ 							     pose_orientation.w(),
+ 							     pose_orientation.x(),
+ 							     pose_orientation.y(),
+ 							     pose_orientation.z());
+ 
+-			gz::math::Quaterniond q_nb;
++			ignition::math::Quaterniond q_nb;
+ 			GZBridge::rotateQuaternion(q_nb, q_gr);
+ 
+ 			// publish attitude groundtruth
+@@ -588,7 +588,7 @@ void GZBridge::poseInfoCallback(const gz::msgs::Pose_V &pose)
+ 	pthread_mutex_unlock(&_node_mutex);
+ }
+ 
+-void GZBridge::odometryCallback(const gz::msgs::OdometryWithCovariance &odometry)
++void GZBridge::odometryCallback(const ignition::msgs::OdometryWithCovariance &odometry)
+ {
+ 	if (hrt_absolute_time() == 0) {
+ 		return;
+@@ -618,13 +618,13 @@ void GZBridge::odometryCallback(const gz::msgs::OdometryWithCovariance &odometry
+ 	odom.position[2] = -odometry.pose_with_covariance().pose().position().z();
+ 
+ 	// gz odometry orientation is "body FLU->ENU" and needs to be converted in "body FRD->NED"
+-	gz::msgs::Quaternion pose_orientation = odometry.pose_with_covariance().pose().orientation();
+-	gz::math::Quaterniond q_gr = gz::math::Quaterniond(
++	ignition::msgs::Quaternion pose_orientation = odometry.pose_with_covariance().pose().orientation();
++	ignition::math::Quaterniond q_gr = ignition::math::Quaterniond(
+ 					     pose_orientation.w(),
+ 					     pose_orientation.x(),
+ 					     pose_orientation.y(),
+ 					     pose_orientation.z());
+-	gz::math::Quaterniond q_nb;
++	ignition::math::Quaterniond q_nb;
+ 	GZBridge::rotateQuaternion(q_nb, q_gr);
+ 	odom.q[0] = q_nb.W();
+ 	odom.q[1] = q_nb.X();
+@@ -664,10 +664,10 @@ void GZBridge::odometryCallback(const gz::msgs::OdometryWithCovariance &odometry
+ 	pthread_mutex_unlock(&_node_mutex);
+ }
+ 
+-void GZBridge::rotateQuaternion(gz::math::Quaterniond &q_FRD_to_NED, const gz::math::Quaterniond q_FLU_to_ENU)
++void GZBridge::rotateQuaternion(ignition::math::Quaterniond &q_FRD_to_NED, const ignition::math::Quaterniond q_FLU_to_ENU)
+ {
+ 	// FLU (ROS) to FRD (PX4) static rotation
+-	static const auto q_FLU_to_FRD = gz::math::Quaterniond(0, 1, 0, 0);
++	static const auto q_FLU_to_FRD = ignition::math::Quaterniond(0, 1, 0, 0);
+ 
+ 	/**
+ 	 * @brief Quaternion for rotation between ENU and NED frames
+@@ -676,7 +676,7 @@ void GZBridge::rotateQuaternion(gz::math::Quaterniond &q_FRD_to_NED, const gz::m
+ 	 * ENU to NED: +PI/2 rotation about Z (Up) followed by a +PI rotation about X (old East/new North)
+ 	 * This rotation is symmetric, so q_ENU_to_NED == q_NED_to_ENU.
+ 	 */
+-	static const auto q_ENU_to_NED = gz::math::Quaterniond(0, 0.70711, 0.70711, 0);
++	static const auto q_ENU_to_NED = ignition::math::Quaterniond(0, 0.70711, 0.70711, 0);
+ 
+ 	// final rotation composition
+ 	q_FRD_to_NED = q_ENU_to_NED * q_FLU_to_ENU * q_FLU_to_FRD.Inverse();
+diff --git a/src/modules/simulation/gz_bridge/GZBridge.hpp b/src/modules/simulation/gz_bridge/GZBridge.hpp
+index b7d40eef36..d625665db7 100644
+--- a/src/modules/simulation/gz_bridge/GZBridge.hpp
++++ b/src/modules/simulation/gz_bridge/GZBridge.hpp
+@@ -57,13 +57,13 @@
+ #include <uORB/topics/sensor_baro.h>
+ #include <uORB/topics/vehicle_odometry.h>
+ 
+-#include <gz/math.hh>
+-#include <gz/msgs.hh>
+-#include <gz/transport.hh>
++#include <ignition/math.hh>
++#include <ignition/msgs.hh>
++#include <ignition/transport.hh>
+ 
+-#include <gz/msgs/imu.pb.h>
+-#include <gz/msgs/fluid_pressure.pb.h>
+-#include <gz/msgs/odometry_with_covariance.pb.h>
++#include <ignition/msgs/imu.pb.h>
++#include <ignition/msgs/fluid_pressure.pb.h>
++#include <ignition/msgs/odometry_with_covariance.pb.h>
+ 
+ using namespace time_literals;
+ 
+@@ -95,13 +95,13 @@ private:
+ 
+ 	bool updateClock(const uint64_t tv_sec, const uint64_t tv_nsec);
+ 
+-	void clockCallback(const gz::msgs::Clock &clock);
++	void clockCallback(const ignition::msgs::Clock &clock);
+ 
+-	// void airspeedCallback(const gz::msgs::AirSpeedSensor &air_pressure);
+-	void barometerCallback(const gz::msgs::FluidPressure &air_pressure);
+-	void imuCallback(const gz::msgs::IMU &imu);
+-	void poseInfoCallback(const gz::msgs::Pose_V &pose);
+-	void odometryCallback(const gz::msgs::OdometryWithCovariance &odometry);
++	// void airspeedCallback(const ignition::msgs::AirSpeedSensor &air_pressure);
++	void barometerCallback(const ignition::msgs::FluidPressure &air_pressure);
++	void imuCallback(const ignition::msgs::IMU &imu);
++	void poseInfoCallback(const ignition::msgs::Pose_V &pose);
++	void odometryCallback(const ignition::msgs::OdometryWithCovariance &odometry);
+ 
+ 	/**
+ 	*
+@@ -111,7 +111,7 @@ private:
+ 	* @param q_FRD_to_NED output quaterion in PX4 conventions
+ 	* @param q_FLU_to_ENU input quaterion in ROS conventions
+ 	*/
+-	static void rotateQuaternion(gz::math::Quaterniond &q_FRD_to_NED, const gz::math::Quaterniond q_FLU_to_ENU);
++	static void rotateQuaternion(ignition::math::Quaterniond &q_FRD_to_NED, const ignition::math::Quaterniond q_FLU_to_ENU);
+ 
+ 	// Subscriptions
+ 	uORB::SubscriptionInterval _parameter_update_sub{ORB_ID(parameter_update), 1_s};
+@@ -148,7 +148,7 @@ private:
+ 
+ 	float _temperature{288.15};  // 15 degrees
+ 
+-	gz::transport::Node _node;
++	ignition::transport::Node _node;
+ 
+ 	DEFINE_PARAMETERS(
+ 		(ParamFloat<px4::params::SIM_GZ_HOME_LAT>) _param_sim_home_lat,
+diff --git a/src/modules/simulation/gz_bridge/GZMixingInterfaceESC.cpp b/src/modules/simulation/gz_bridge/GZMixingInterfaceESC.cpp
+index 38eeadf11f..9adbbbdcac 100644
+--- a/src/modules/simulation/gz_bridge/GZMixingInterfaceESC.cpp
++++ b/src/modules/simulation/gz_bridge/GZMixingInterfaceESC.cpp
+@@ -46,7 +46,7 @@ bool GZMixingInterfaceESC::init(const std::string &model_name)
+ 
+ 	// output eg /X500/command/motor_speed
+ 	std::string actuator_topic = "/" + model_name + "/command/motor_speed";
+-	_actuators_pub = _node.Advertise<gz::msgs::Actuators>(actuator_topic);
++	_actuators_pub = _node.Advertise<ignition::msgs::Actuators>(actuator_topic);
+ 
+ 	if (!_actuators_pub.Valid()) {
+ 		PX4_ERR("failed to advertise %s", actuator_topic.c_str());
+@@ -73,7 +73,7 @@ bool GZMixingInterfaceESC::updateOutputs(bool stop_motors, uint16_t outputs[MAX_
+ 	}
+ 
+ 	if (active_output_count > 0) {
+-		gz::msgs::Actuators rotor_velocity_message;
++		ignition::msgs::Actuators rotor_velocity_message;
+ 		rotor_velocity_message.mutable_velocity()->Resize(active_output_count, 0);
+ 
+ 		for (unsigned i = 0; i < active_output_count; i++) {
+@@ -96,7 +96,7 @@ void GZMixingInterfaceESC::Run()
+ 	pthread_mutex_unlock(&_node_mutex);
+ }
+ 
+-void GZMixingInterfaceESC::motorSpeedCallback(const gz::msgs::Actuators &actuators)
++void GZMixingInterfaceESC::motorSpeedCallback(const ignition::msgs::Actuators &actuators)
+ {
+ 	if (hrt_absolute_time() == 0) {
+ 		return;
+diff --git a/src/modules/simulation/gz_bridge/GZMixingInterfaceESC.hpp b/src/modules/simulation/gz_bridge/GZMixingInterfaceESC.hpp
+index e8e3c5a244..ab88f1867f 100644
+--- a/src/modules/simulation/gz_bridge/GZMixingInterfaceESC.hpp
++++ b/src/modules/simulation/gz_bridge/GZMixingInterfaceESC.hpp
+@@ -35,7 +35,7 @@
+ 
+ #include <lib/mixer_module/mixer_module.hpp>
+ 
+-#include <gz/transport.hh>
++#include <ignition/transport.hh>
+ 
+ #include <uORB/PublicationMulti.hpp>
+ #include <uORB/topics/esc_status.h>
+@@ -49,7 +49,7 @@ class GZMixingInterfaceESC : public OutputModuleInterface
+ public:
+ 	static constexpr int MAX_ACTUATORS = MixingOutput::MAX_ACTUATORS;
+ 
+-	GZMixingInterfaceESC(gz::transport::Node &node, pthread_mutex_t &node_mutex) :
++	GZMixingInterfaceESC(ignition::transport::Node &node, pthread_mutex_t &node_mutex) :
+ 		OutputModuleInterface(MODULE_NAME "-actuators-esc", px4::wq_configurations::rate_ctrl),
+ 		_node(node),
+ 		_node_mutex(node_mutex)
+@@ -73,14 +73,14 @@ private:
+ 
+ 	void Run() override;
+ 
+-	void motorSpeedCallback(const gz::msgs::Actuators &actuators);
++	void motorSpeedCallback(const ignition::msgs::Actuators &actuators);
+ 
+-	gz::transport::Node &_node;
++	ignition::transport::Node &_node;
+ 	pthread_mutex_t &_node_mutex;
+ 
+ 	MixingOutput _mixing_output{"SIM_GZ_EC", MAX_ACTUATORS, *this, MixingOutput::SchedulingPolicy::Auto, false, false};
+ 
+-	gz::transport::Node::Publisher _actuators_pub;
++	ignition::transport::Node::Publisher _actuators_pub;
+ 
+ 	uORB::Publication<esc_status_s> _esc_status_pub{ORB_ID(esc_status)};
+ 
+diff --git a/src/modules/simulation/gz_bridge/GZMixingInterfaceServo.cpp b/src/modules/simulation/gz_bridge/GZMixingInterfaceServo.cpp
+index 9c7969b2dc..bd6a8083e6 100644
+--- a/src/modules/simulation/gz_bridge/GZMixingInterfaceServo.cpp
++++ b/src/modules/simulation/gz_bridge/GZMixingInterfaceServo.cpp
+@@ -40,7 +40,7 @@ bool GZMixingInterfaceServo::init(const std::string &model_name)
+ 		std::string joint_name = "servo_" + std::to_string(i);
+ 		std::string servo_topic = "/model/" + model_name + "/" + joint_name;
+ 		//std::cout << "Servo topic: " << servo_topic << std::endl;
+-		_servos_pub.push_back(_node.Advertise<gz::msgs::Double>(servo_topic));
++		_servos_pub.push_back(_node.Advertise<ignition::msgs::Double>(servo_topic));
+ 
+ 		if (!_servos_pub.back().Valid()) {
+ 			PX4_ERR("failed to advertise %s", servo_topic.c_str());
+@@ -63,7 +63,7 @@ bool GZMixingInterfaceServo::updateOutputs(bool stop_motors, uint16_t outputs[MA
+ 
+ 	for (auto &servo_pub : _servos_pub) {
+ 		if (_mixing_output.isFunctionSet(i)) {
+-			gz::msgs::Double servo_output;
++			ignition::msgs::Double servo_output;
+ 			///TODO: Normalize output data
+ 			double output = (outputs[i] - 500) / 500.0;
+ 			// std::cout << "outputs[" << i << "]: " << outputs[i] << std::endl;
+diff --git a/src/modules/simulation/gz_bridge/GZMixingInterfaceServo.hpp b/src/modules/simulation/gz_bridge/GZMixingInterfaceServo.hpp
+index 63345b3aed..881072a078 100644
+--- a/src/modules/simulation/gz_bridge/GZMixingInterfaceServo.hpp
++++ b/src/modules/simulation/gz_bridge/GZMixingInterfaceServo.hpp
+@@ -35,7 +35,7 @@
+ 
+ #include <lib/mixer_module/mixer_module.hpp>
+ 
+-#include <gz/transport.hh>
++#include <ignition/transport.hh>
+ 
+ // GZBridge mixing class for Servos.
+ // It is separate from GZBridge to have separate WorkItems and therefore allowing independent scheduling
+@@ -43,7 +43,7 @@
+ class GZMixingInterfaceServo : public OutputModuleInterface
+ {
+ public:
+-	GZMixingInterfaceServo(gz::transport::Node &node, pthread_mutex_t &node_mutex) :
++	GZMixingInterfaceServo(ignition::transport::Node &node, pthread_mutex_t &node_mutex) :
+ 		OutputModuleInterface(MODULE_NAME "-actuators-servo", px4::wq_configurations::rate_ctrl),
+ 		_node(node),
+ 		_node_mutex(node_mutex)
+@@ -67,10 +67,10 @@ private:
+ 
+ 	void Run() override;
+ 
+-	gz::transport::Node &_node;
++	ignition::transport::Node &_node;
+ 	pthread_mutex_t &_node_mutex;
+ 
+ 	MixingOutput _mixing_output{"SIM_GZ_SV", MAX_ACTUATORS, *this, MixingOutput::SchedulingPolicy::Auto, false, false};
+ 
+-	std::vector<gz::transport::Node::Publisher> _servos_pub;
++	std::vector<ignition::transport::Node::Publisher> _servos_pub;
+ };
+diff --git a/src/modules/simulation/gz_bridge/gz_env.sh.in b/src/modules/simulation/gz_bridge/gz_env.sh.in
+index 810bc88948..938a4e7474 100644
+--- a/src/modules/simulation/gz_bridge/gz_env.sh.in
++++ b/src/modules/simulation/gz_bridge/gz_env.sh.in
+@@ -3,4 +3,4 @@
+ export PX4_GZ_MODELS=@PX4_SOURCE_DIR@/Tools/simulation/gz/models
+ export PX4_GZ_WORLDS=@PX4_SOURCE_DIR@/Tools/simulation/gz/worlds
+ 
+-export GZ_SIM_RESOURCE_PATH=$GZ_SIM_RESOURCE_PATH:$PX4_GZ_MODELS:$PX4_GZ_WORLDS
++export IGN_GAZEBO_RESOURCE_PATH=${IGN_GAZEBO_RESOURCE_PATH}:$PX4_GZ_MODELS:$PX4_GZ_WORLDS

@@ -1,31 +1,27 @@
 // Copyright 2026 Prince Patel. BSD-3-Clause.
 //
-// PX4 v1.17 versions its uORB messages. Verified against a live SITL run:
-//
-//   VehicleOdometry       MESSAGE_VERSION = 0  -> /fmu/out/vehicle_odometry
-//   VehicleAttitude       MESSAGE_VERSION = 0  -> /fmu/out/vehicle_attitude
-//   VehicleStatus         MESSAGE_VERSION = 1  -> /fmu/out/vehicle_status_v1
-//   VehicleLocalPosition  MESSAGE_VERSION = 1  -> /fmu/out/vehicle_local_position_v1
-//
-// Subscribing to the unsuffixed name of a versioned message yields SILENCE,
-// not an error - the same failure signature as a QoS mismatch. Deriving the
-// suffix from the compiled message class means this code keeps working when
-// PX4 bumps a version, instead of silently going deaf.
+// Resolve topic suffixes from message definitions; PX4 1.14 is unsuffixed.
 #pragma once
 
 #include <string>
+#include <type_traits>
 
 namespace garudanex::px4
 {
 
+// PX4 1.14 messages predate MESSAGE_VERSION and use unsuffixed topics.
+template<typename T, typename = void>
+struct MessageVersion : std::integral_constant<unsigned, 0> {};
+
+template<typename T>
+struct MessageVersion<T, std::void_t<decltype(T::MESSAGE_VERSION)>>
+  : std::integral_constant<unsigned, T::MESSAGE_VERSION> {};
+
 template<typename MsgT>
 inline std::string topicName(const std::string & base)
 {
-  if constexpr (MsgT::MESSAGE_VERSION == 0) {
-    return base;
-  } else {
-    return base + "_v" + std::to_string(MsgT::MESSAGE_VERSION);
-  }
+  constexpr auto version = MessageVersion<MsgT>::value;
+  return version == 0 ? base : base + "_v" + std::to_string(version);
 }
 
 }  // namespace garudanex::px4

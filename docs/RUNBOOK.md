@@ -1,117 +1,144 @@
-# GarudaNEX Operating Runbook
+# Humble / Fortress operating runbook
 
-Four terminals, in order. Every gate must pass before continuing.
+Run commands from the repository root. Ubuntu 22.04, ROS 2 Humble and Gazebo
+Fortress 6 are required. The PX4 v1.14 compatibility patch and dependency pins
+are maintained in this repository; your other PX4 checkout is not used.
 
-## Reference run
-
-| Metric | Value |
-|---|---|
-| Environment | 60 x 40 m GPS-denied facility, 76 obstacle links |
-| Map produced | 64.9 x 46.8 m, 2131 m2 free, 74.5% known |
-| Distance flown | 671 m, fully autonomous |
-| Duration | 33.9 min |
-| Goals reached | 58 / 78 (74.4%) |
-| Zones retired by coverage memory | 51 |
-| Closest obstacle approach | 0.55 m (LiDAR range_min) |
-| Collisions | 0 |
-| Human input after launch | none |
-
-## Terminal 1 - simulation, PX4 arm and take-off
+## Install and build
 
 ```bash
-# clean
-pkill -f smart_explorer; pkill -f run_recorder; pkill -f component_container
-pkill -f navigation_launch; pkill -f lifecycle_manager; tmux kill-server 2>/dev/null
-for n in controller_server planner_server bt_navigator behavior_server smoother_server \
-  velocity_smoother waypoint_follower collision_monitor docking_server route_server; do
-  pkill -9 -f $n; done
-pkill -9 -f px4; pkill -9 -f 'gz sim'; pkill -9 -f ruby; pkill -f MicroXRCEAgent
-pkill -f rviz2; pkill -f slam_toolbox; pkill -f octomap; pkill -f parameter_bridge
-sleep 8
-
-# simulation (world argument is mandatory)
-cd ~/GarudaNEX/ros2_ws && bash src/garudanex_bringup/scripts/start.sh garudanex_facility_pro
-sleep 60
-
-# PX4: arm, take off, offboard
-tmux send-keys -t garudanex:0 'commander takeoff' C-m;      sleep 12
-tmux send-keys -t garudanex:0 'commander mode offboard' C-m; sleep 5
-tmux capture-pane -pt garudanex:0 | tail -8
-```
-
-Expect `Armed by internal command` and `Takeoff detected`.
-
-### Pre-flight gate
-
-```bash
+sudo apt-get install git cmake ninja-build build-essential tmux ignition-fortress \
+  python3-colcon-common-extensions python3-rosdep python3-numpy python3-yaml \
+  ros-humble-ros-gz-bridge ros-humble-navigation2 ros-humble-nav2-bringup \
+  ros-humble-nav2-mppi-controller ros-humble-nav2-collision-monitor \
+  ros-humble-slam-toolbox ros-humble-pointcloud-to-laserscan \
+  ros-humble-octomap-server ros-humble-xacro ros-humble-rviz2
+source /opt/ros/humble/setup.bash
+bash tools/bootstrap_fortress.sh
+bash setup_px4.sh
+# PX4's normal Ubuntu build prerequisites are also required. If missing,
+# install the Python requirements from the pinned PX4 checkout.
+rosdep install --from-paths src .deps/px4_msgs --ignore-src -r -y
+colcon build --base-paths src .deps/px4_msgs
 source install/setup.bash
-ros2 topic list | grep -o '/world/[^/]*' | sort -u   # /world/garudanex_facility_pro
-ros2 lifecycle get /slam_toolbox                     # active [3]
-ros2 topic info /scan    | grep Publisher            # >= 1
-ros2 topic info /cmd_vel | grep Subscription         # >= 1
 ```
 
-If slam_toolbox is not active: `ros2 lifecycle set /slam_toolbox configure` then `activate`.
+`dependencies.lock.json` pins PX4, its matching messages and DDS Agent.
+PX4's own submodules remain pinned by its commit. `.deps/` is local and ignored.
+The bootstrap refuses a checkout at a different revision. Set `PX4_DIR` to an
+isolated checkout at the pinned revision, or `GARUDANEX_WS` to this workspace,
+to override defaults. `MICRO_XRCE_AGENT` overrides the agent executable.
+Do not source another workspace containing different `px4_msgs` definitions.
 
-## Terminal 2 - Nav2
+## Terminal 1: simulation and flight entry
 
 ```bash
-cd ~/GarudaNEX/ros2_ws && source install/setup.bash
-ros2 node list | grep -cE 'bt_navigator$|controller_server$'   # MUST be 0
-
-ros2 launch nav2_bringup navigation_launch.py use_sim_time:=true use_composition:=False \
-  params_file:=$PWD/src/garudanex_navigation/config/nav2_uav.yaml \
-  > ~/GarudaNEX/logs/nav2.log 2>&1 &
-sleep 35
-
-for n in bt_navigator controller_server planner_server behavior_server \
-         smoother_server collision_monitor; do
-  echo -n "$n: "; ros2 node list | grep -cx "/$n"; done   # each must be 1
-ros2 param get /controller_server FollowPath.vx_max        # 1.3
-ros2 param get /planner_server GridBased.allow_unknown     # False
-
-ros2 action send_goal /navigate_to_pose nav2_msgs/action/NavigateToPose \
-"{pose: {header: {frame_id: 'map'}, pose: {position: {x: 3.0, y: 0.0, z: 0.0}, \
-orientation: {w: 1.0}}}}"                                  # must SUCCEED
+bash src/garudanex_bringup/scripts/start.sh garudanex_facility
 ```
 
-## Terminal 3 - metrics recorder
+The dedicated tmux server is `garudanex`. Window `px4` contains its console,
+`ros` contains bridges, perception and SLAM; `shell` is a sourced terminal.
+The default world uses local primitive geometry. `garudanex_warehouse_hq`
+additionally downloads MovAi models from Gazebo Fuel on first use.
+
+In the PX4 console:
+
+```text
+param set MIS_TAKEOFF_ALT 1.5
+commander takeoff
+# Wait until airborne, then:
+commander mode offboard
+```
+Rehaan@20066625
+
+Arming and flight mode changes are explicit operator actions. The bridge holds
+1.5 m altitude; vertical Twist commands are ignored. Automatic explorer landing
+is unsupported. Use `commander land` after the run.
+
+For headless startup without attaching:
 
 ```bash
-cd ~/GarudaNEX/ros2_ws && source install/setup.bash
-RUN=~/GarudaNEX/results/run_$(date +%m%d_%H%M); mkdir -p $RUN
-echo $RUN > ~/GarudaNEX/results/.current
-ros2 run garudanex_explore run_recorder --ros-args -p use_sim_time:=true -p results_dir:=$RUN
+HEADLESS=1 GARUDANEX_RVIZ=0 GARUDANEX_DETACH=1 \
+  bash src/garudanex_bringup/scripts/start.sh garudanex_facility
+# Attach later:
+tmux -L garudanex attach -t garudanex
 ```
 
-## Terminal 4 - autonomous exploration
+## Terminal 2: navigation
 
 ```bash
-cd ~/GarudaNEX/ros2_ws && source install/setup.bash
-RUN=$(cat ~/GarudaNEX/results/.current)
+source /opt/ros/humble/setup.bash
+source install/setup.bash
+bash src/garudanex_bringup/scripts/check.sh flight 90
+ros2 launch garudanex_navigation navigation.launch.py
+```
+
+Launch navigation once. Its lifecycle manager activates all eight servers.
+The command chain is `/cmd_vel_nav` → velocity smoother → `/cmd_vel_smoothed`
+→ collision monitor → `/cmd_vel` → PX4. Manual square flights and explorer
+bootstrap/recovery commands also use `/cmd_vel_nav` and require this chain.
+
+## Terminals 3 and 4: recorder and exploration
+
+Source ROS and `install/setup.bash` in each terminal. Use the same `RUN` path:
+
+```bash
+export RUN="$PWD/results/run_$(date +%m%d_%H%M)"
+mkdir -p "$RUN"
+python3 tools/wait_ready.py navigation --timeout 90
+ros2 run garudanex_explore run_recorder --ros-args \
+  -p use_sim_time:=true -p results_dir:="$RUN"
+```
+
+```bash
+# Set RUN to the directory printed/used in terminal 3.
 ros2 run garudanex_explore smart_explorer --ros-args \
-  -p use_sim_time:=true -p results_dir:=$RUN 2>&1 | tee $RUN/explorer.log
+  -p use_sim_time:=true -p results_dir:="$RUN"
 ```
 
-In RViz add a MarkerArray on `/garudanex/frontiers` - cyan candidates, orange committed target.
+Each explorer readiness gate waits at most 60 s for its action server, map or
+cruise altitude. `readiness_timeout` configures that limit; `climb_speed` was
+removed. `land_on_finish=true` now fails with an explicit unsupported-operation
+error.
+It saves the occupancy map and summary, attempts return to its recorded home,
+and holds altitude. Ctrl-C also attempts to save and return home; allow that
+cleanup to finish. Stop the recorder afterward to write its final summary.
 
-## After the run
+`mission_executor` remains available for YAML waypoint routes; it requires
+armed/offboard PX4 status and fresh SLAM transforms.
 
-Ctrl-C Terminal 3 first, then:
+## Checks and cleanup
 
 ```bash
-RUN=$(cat ~/GarudaNEX/results/.current)
-cat $RUN/explorer_summary.json; cat $RUN/recorder_summary.json
-python3 src/garudanex_explore/tools/plot_run.py $RUN
+python3 tools/ci_validate.py
+python3 -m unittest discover -s tools/tests -v
+colcon test --packages-select garudanex_bridge
+colcon test-result --verbose
+ros2 topic info /scan                # exactly one publisher
+ros2 topic info /points_raw          # full 16-ring cloud
+ros2 topic info /octomap_binary
 ```
 
-## Three rules
+Land through PX4 before stopping a run. Stop Nav2, recorder and explorer in their
+terminals, then:
 
-1. **Never launch Nav2 twice.** Duplicate nodes make every goal abort with
-   `BtActionNode::Tick: invalid status value` while all lifecycle checks still read active.
-2. **Always restart the simulation between runs.** A persisted SLAM map makes the next
-   run finish in 13 s with meaningless numbers.
-3. **The drone must be airborne at ~1.5 m before the explorer starts.** On the ground the
-   2D scan slice sits at floor level and maps almost nothing.
+```bash
+bash src/garudanex_bringup/scripts/stop.sh
+```
 
-See [debugging.md](debugging.md) for sixteen documented silent-failure classes.
+Cleanup targets only registered process trees, their dedicated pane process
+groups, and the dedicated tmux session.
+Restart simulation between runs so each starts with a fresh map. The batch tool
+uses the same isolated session and waits for manual flight entry on each run.
+
+## Interpretation of results
+
+The 3D cloud feeds OctoMap; Nav2 uses the flattened scan. This is planar
+navigation, not full 3D obstacle avoidance. The pinned PX4 baseline retains its
+simulated estimator sensors; a working simulation does not establish real-world
+GPS-denied flight capability. LiDAR-derived contact samples are not independent
+collision evidence, particularly below the scan's minimum range.
+
+See [migration validation](MIGRATION_VALIDATION.md) for observed results and
+remaining validation limits. Previous README charts describe the original
+Jazzy/Harmonic run and must not be used as Humble/Fortress measurements.

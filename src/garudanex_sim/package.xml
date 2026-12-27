@@ -3,7 +3,7 @@
   <name>garudanex_sim</name>
   <version>1.0.0</version>
   <description>
-    Gazebo Harmonic worlds, models and ros_gz_bridge configuration for the
+    Gazebo Fortress worlds, models and ros_gz_bridge configuration for the
     GarudaNEX aerial platform. Bridges the simulation clock and 2D LiDAR
     from Gazebo Transport into the ROS 2 DDS graph.
   </description>
@@ -22,4 +22,8 @@
   <export>
     <build_type>ament_cmake</build_type>
   </export>
+  <exec_depend>pointcloud_to_laserscan</exec_depend>
+  <exec_depend>octomap_server</exec_depend>
+  <exec_depend>garudanex_bridge</exec_depend>
+  <exec_depend>rclpy</exec_depend>
 </package>

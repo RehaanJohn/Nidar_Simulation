@@ -18,6 +18,8 @@ from rclpy.qos import (QoSProfile, QoSDurabilityPolicy,
                        QoSReliabilityPolicy, QoSHistoryPolicy)
 from action_msgs.msg import GoalStatus
 from nav_msgs.msg import OccupancyGrid
+from px4_msgs.msg import VehicleStatus
+from rclpy.qos import qos_profile_sensor_data
 from geometry_msgs.msg import PoseStamped, Twist, Point
 from std_msgs.msg import ColorRGBA
 from visualization_msgs.msg import Marker, MarkerArray
@@ -50,7 +52,7 @@ class SmartExplorer(Node):
         d('max_failures', 2);          d('blacklist_radius', 1.5)
         d('dry_runs_to_finish', 5);    d('gain_collapse', 0.35)
         d('bootstrap_secs', 4.0);      d('plan_timeout', 4.0)
-        d('results_dir', '~/GarudaNEX/results/latest')
+        d('results_dir', os.path.join(os.environ.get('GARUDANEX_WS', os.getcwd()), 'results/latest'))
         d('unresolved_ratio', 0.75)
         d('min_new_cells', 1000)
         d('memory_zone_m', 4.0)
@@ -59,7 +61,7 @@ class SmartExplorer(Node):
         d('stuck_timeout', 20.0)
         d('stuck_move_m', 0.30)
         d('cruise_alt', 1.5)
-        d('climb_speed', 0.6)
+        d('readiness_timeout', 60.0)
         d('land_on_finish', False)
         g = lambda k: self.get_parameter(k).value
         self.R = g('sensor_range');    self.wg = g('w_gain')
@@ -77,8 +79,13 @@ class SmartExplorer(Node):
                          history=QoSHistoryPolicy.KEEP_LAST)
         self.grid = None; self.lock = threading.Lock(); self.map_t = 0.0
         self.create_subscription(OccupancyGrid, '/map', self.on_map, qos)
+        self.flight_state = None
+        self.active_goal = None
+        self.create_subscription(VehicleStatus, '/fmu/out/vehicle_status',
+                                 lambda msg: setattr(self, 'flight_state', msg),
+                                 qos_profile_sensor_data)
         self.viz = self.create_publisher(MarkerArray, '/garudanex/frontiers', 1)
-        self.cmd = self.create_publisher(Twist, '/cmd_vel', 10)
+        self.cmd = self.create_publisher(Twist, '/cmd_vel_nav', 10)
         self.nav = ActionClient(self, NavigateToPose, 'navigate_to_pose')
         self.plan = ActionClient(self, ComputePathToPose, 'compute_path_to_pose')
         self.tfbuf = tf2_ros.Buffer()
@@ -96,8 +103,10 @@ class SmartExplorer(Node):
         self.stucks = 0
         self.done_zones = set(); self.visit_count = {}
         self.alt_ref = self.get_parameter('cruise_alt').value
-        self.climb = self.get_parameter('climb_speed').value
+        self.ready_timeout = self.get_parameter('readiness_timeout').value
         self.do_land = self.get_parameter('land_on_finish').value
+        if self.do_land:
+            raise ValueError('land_on_finish is unsupported: use PX4 commander land')
         self.last_heading = 0.0
 
     # ---------------- map ----------------
@@ -199,22 +208,18 @@ class SmartExplorer(Node):
         except Exception:
             return None
 
-    def takeoff(self):
-        a = self.alt()
-        if a is not None and abs(a - self.alt_ref) <= 0.25:
-            self.get_logger().info('at cruise altitude %.2f m' % a); return
-        self.get_logger().info('takeoff -> %.2f m (now %s)'
-                               % (self.alt_ref, 'unknown' if a is None else '%.2f' % a))
-        t = Twist(); t.linear.z = self.climb
-        t0 = time.time()
-        while time.time() - t0 < 30.0:
-            self.cmd.publish(t); time.sleep(0.05)
-            a = self.alt()
-            if a is not None and abs(a - self.alt_ref) <= 0.1:
-                break
-        self.cmd.publish(Twist()); time.sleep(1.5)
-        self.get_logger().info('takeoff done, alt %s'
-                               % ('unknown' if self.alt() is None else '%.2f' % self.alt()))
+    def wait_for_altitude(self):
+        deadline = time.monotonic() + self.ready_timeout
+        while rclpy.ok() and time.monotonic() < deadline:
+            altitude = self.alt()
+            if (altitude is not None and abs(altitude - self.alt_ref) <= 0.25
+                    and self.flight_state is not None
+                    and self.flight_state.arming_state == 2
+                    and self.flight_state.nav_state == 14):
+                self.get_logger().info('at cruise altitude %.2f m' % altitude)
+                return
+            time.sleep(0.2)
+        raise RuntimeError('Drone must be airborne at cruise_alt; run PX4 commander takeoff and commander mode offboard')
 
     def mzone(self, p):
         return (int(math.floor(p[0] / self.mz)), int(math.floor(p[1] / self.mz)))
@@ -384,7 +389,7 @@ class SmartExplorer(Node):
         self.viz.publish(ma)
 
     # ---------------- navigation ----------------
-    def drive(self, target):
+    def drive(self, target, monitor_gain=True):
         g0 = max(1.0, target['gain'])
         yaw = math.atan2(target['p'][1], target['p'][0])
         goal = NavigateToPose.Goal()
@@ -395,6 +400,7 @@ class SmartExplorer(Node):
         gh = f.result()
         if gh is None or not gh.accepted:
             return 'rejected'
+        self.active_goal = gh
         rf = gh.get_result_async()
         t0 = time.time()
         anchor, _ = self.pose()
@@ -410,7 +416,7 @@ class SmartExplorer(Node):
                     gh.cancel_goal_async(); time.sleep(0.5)
                     self.escape()
                     return 'stuck'
-            if time.time() - t0 > 4.0 and self.gain_at(target['p']) < self.collapse * g0:
+            if monitor_gain and time.time() - t0 > 4.0 and self.gain_at(target['p']) < self.collapse * g0:
                 gh.cancel_goal_async(); time.sleep(0.6)
                 self.get_logger().info('  gain collapsed -> early replan')
                 return 'seen'
@@ -423,11 +429,16 @@ class SmartExplorer(Node):
     # ---------------- main ----------------
     def run(self):
         self.get_logger().info('waiting for /map, TF and Nav2 ...')
-        self.nav.wait_for_server()
-        self.plan.wait_for_server()
+        if not self.nav.wait_for_server(timeout_sec=self.ready_timeout):
+            raise RuntimeError('Nav2 navigate_to_pose is unavailable')
+        if not self.plan.wait_for_server(timeout_sec=self.ready_timeout):
+            raise RuntimeError('Nav2 compute_path_to_pose is unavailable')
+        deadline = time.monotonic() + self.ready_timeout
         while rclpy.ok() and self.snap() is None:
+            if time.monotonic() > deadline:
+                raise RuntimeError('No map received before readiness timeout')
             time.sleep(0.5)
-        self.takeoff()
+        self.wait_for_altitude()
         t = Twist(); t.linear.x = 0.5
         self.get_logger().info('bootstrap: seeding SLAM with %.0f s of motion' % self.boot)
         t0 = time.time()
@@ -494,6 +505,12 @@ class SmartExplorer(Node):
         self.finish()
 
     def finish(self):
+        if self.active_goal is not None:
+            try:
+                self.wait(self.active_goal.cancel_goal_async(), 2.0)
+            except Exception:
+                pass
+            self.active_goal = None
         el = time.time() - self.t0
         out = os.path.expanduser(self.get_parameter('results_dir').value)
         os.makedirs(out, exist_ok=True)
@@ -529,16 +546,13 @@ class SmartExplorer(Node):
         if self.home is not None:
             self.get_logger().info('returning home (%.1f, %.1f)'
                                    % (self.home[0], self.home[1]))
-            self.drive({'p': self.home, 'gain': 1e9})
-        if self.do_land:
-            self.land()
-        else:
-            self.get_logger().info('holding altitude (land_on_finish=false)')
+            self.drive({'p': self.home, 'gain': 0.0}, monitor_gain=False)
+        self.get_logger().info('holding altitude (land_on_finish=false)')
 
     def escape(self):
         self.get_logger().warn('  STUCK - escape maneuver')
         self.stucks += 1
-        t = Twist(); t.linear.x = -0.5; t.linear.z = 0.25
+        t = Twist(); t.linear.x = -0.5
         t0 = time.time()
         while time.time() - t0 < 2.0:
             self.cmd.publish(t); time.sleep(0.05)
@@ -548,17 +562,10 @@ class SmartExplorer(Node):
             self.cmd.publish(t2); time.sleep(0.05)
         self.cmd.publish(Twist()); time.sleep(1.0)
 
-    def land(self):
-        self.get_logger().info('landing')
-        t = Twist(); t.linear.z = -0.4
-        t0 = time.time()
-        while time.time() - t0 < 6.0:
-            self.cmd.publish(t); time.sleep(0.05)
-        self.cmd.publish(Twist())
 
 
 def main():
-    rclpy.init()
+    rclpy.init(signal_handler_options=rclpy.signals.SignalHandlerOptions.NO)
     n = SmartExplorer()
     th = threading.Thread(target=rclpy.spin, args=(n,), daemon=True)
     th.start()

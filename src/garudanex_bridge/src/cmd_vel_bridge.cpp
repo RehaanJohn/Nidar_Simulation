@@ -11,7 +11,7 @@
 // conversion happens. The first is the odometry bridge.
 //
 // It does NOT arm, disarm or change flight mode. Those are mission decisions
-// and live in garudanex_mission. This node only translates.
+// issued explicitly through the PX4 console. This node only translates.
 
 #include <algorithm>
 #include <chrono>

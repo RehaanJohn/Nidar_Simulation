@@ -1,16 +1,11 @@
 #!/usr/bin/env bash
-# Links GarudaNEX worlds into a PX4-Autopilot checkout so PX4 SITL can find them.
-# Usage: bash setup_px4.sh [/path/to/PX4-Autopilot]
-set -e
-PX4=${1:-$HOME/PX4-Autopilot}
-WS="$(cd "$(dirname "$0")" && pwd)"
-W="$PX4/Tools/simulation/gz/worlds"
-[ -d "$W" ] || { echo "PX4 worlds dir not found: $W"; exit 1; }
-for f in "$WS"/src/garudanex_sim/worlds/*.sdf; do
-  ln -sfv "$f" "$W/$(basename "$f")"
+# Link repository worlds into the isolated PX4 checkout, never the user's main checkout.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PX4="${1:-${PX4_DIR:-$ROOT/.deps/PX4-Autopilot}}"
+[ -d "$PX4/Tools/simulation/gz/worlds" ] || { echo 'Run tools/bootstrap_fortress.sh first'; exit 1; }
+for world in "$ROOT"/src/garudanex_sim/worlds/*.sdf; do
+  ln -sfn "$world" "$PX4/Tools/simulation/gz/worlds/$(basename "$world")"
 done
-echo
-echo "Linked worlds:"; ls -1 "$W" | grep garudanex
-echo
-echo "Airframe required: 4013_gz_x500_lidar_2d (ships with PX4 v1.17)"
-echo "Model override:    export GZ_SIM_RESOURCE_PATH=$WS/src/garudanex_sim/models:\$GZ_SIM_RESOURCE_PATH"
+python3 "$ROOT/tools/prepare_fortress_model.py" "$PX4"
+echo 'Worlds linked. Rebuild PX4 so its world targets are refreshed.'

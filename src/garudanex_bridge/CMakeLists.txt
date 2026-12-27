@@ -56,6 +56,10 @@ rclcpp_components_register_node(cmd_vel_bridge_component
   PLUGIN "garudanex::CmdVelBridge"
   EXECUTABLE cmd_vel_bridge_node)
 
+add_executable(pointcloud_frame_relay_node src/pointcloud_frame_relay.cpp)
+ament_target_dependencies(pointcloud_frame_relay_node rclcpp sensor_msgs)
+install(TARGETS pointcloud_frame_relay_node DESTINATION lib/${PROJECT_NAME})
+
 install(TARGETS
   odometry_bridge_component
   scan_frame_relay_component

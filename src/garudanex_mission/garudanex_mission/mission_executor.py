@@ -63,7 +63,7 @@ class MissionExecutor(Node):
         TransformListener(self.buf, self, spin_thread=True)
         self.nav = ActionClient(self, NavigateToPose, 'navigate_to_pose')
         self.status_pub = self.create_publisher(String, '/garudanex/mission_status', 10)
-        self.create_subscription(VehicleStatus, '/fmu/out/vehicle_status_v1',
+        self.create_subscription(VehicleStatus, '/fmu/out/vehicle_status',
                                  self._on_status, px4_qos())
         self.create_service(Trigger, '/garudanex/abort_mission', self._on_abort)
         self.create_timer(1.0, self._tick)
@@ -141,7 +141,7 @@ class MissionExecutor(Node):
         # Nav2 returns error_code 0 even on ABORTED - the action status
         # is the only reliable success signal.
         ok = (r.status == GoalStatus.STATUS_SUCCEEDED)
-        return ok, 'status=%d error_code=%d' % (r.status, r.result.error_code)
+        return ok, 'status=%d' % r.status
 
     def run(self):
         wps = (yaml.safe_load(open(self.wp_file)) or {}).get('waypoints', [])

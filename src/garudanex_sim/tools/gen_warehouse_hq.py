@@ -7,8 +7,8 @@ visibility report at the bottom.
 """
 import glob, os, xml.etree.ElementTree as ET
 
-PX4 = os.path.expanduser('~/PX4-Autopilot')
-PKG = os.path.expanduser('~/GarudaNEX/ros2_ws/src/garudanex_sim')
+PX4 = os.environ.get('PX4_DIR', os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../..', '.deps/PX4-Autopilot')))
+PKG = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(PX4, 'Tools/simulation/gz/worlds/default.sdf')
 OUT = os.path.join(PKG, 'worlds', 'garudanex_warehouse_hq.sdf')
 
@@ -17,7 +17,8 @@ DROP   = {'Tugbot', 'Tugbot-charging-station', 'cart_model_2'}
 TOP    = {'Warehouse': 12.60, 'shelf': 1.80, 'shelf_big': 6.00,
           'pallet_box_mobile': 1.14, 'pallet': 0.15}
 
-cand = glob.glob(os.path.expanduser('~/.gz/fuel/**/tugbot_warehouse.sdf'), recursive=True)
+cache = os.environ.get('IGN_FUEL_CACHE_PATH', os.path.expanduser('~/.ignition/fuel'))
+cand = glob.glob(os.path.join(cache, '**/tugbot_warehouse.sdf'), recursive=True)
 assert cand, 'tugbot_warehouse.sdf not found in the Fuel cache'
 ref = ET.parse(sorted(cand)[-1]).getroot().find('world')
 
@@ -36,7 +37,8 @@ for inc in ref.iter('include'):
     blocks.append('    <include>\n      <uri>%s</uri>\n      <name>%s</name>\n'
                   '      <pose>%s</pose>\n    </include>\n' % (uri, name, pose))
 
-sdf = open(SRC).read()
+sdf = open(SRC).read().replace('1.9', '1.8').replace('gz-sim-', 'ignition-gazebo-').replace('gz::sim::', 'ignition::gazebo::').replace('GzScene3D', 'MinimalScene').replace('gz-gui', 'ignition-gui')
+sdf = sdf.replace("<world name='default'>", '<world name="default">')
 assert '<world name="default">' in sdf, 'unexpected default.sdf layout'
 sdf = sdf.replace('<world name="default">', '<world name="garudanex_warehouse_hq">', 1)
 i = sdf.rfind('</world>')

@@ -1,0 +1,14 @@
+{
+  "PX4-Autopilot": {
+    "url": "https://github.com/PX4/PX4-Autopilot.git",
+    "revision": "b8c541dd7277ed735139d7d1bfb829d61fbe29fb"
+  },
+  "px4_msgs": {
+    "url": "https://github.com/PX4/px4_msgs.git",
+    "revision": "ffb6e80e1c17e5714395611a020c282a87af8fa4"
+  },
+  "Micro-XRCE-DDS-Agent": {
+    "url": "https://github.com/eProsima/Micro-XRCE-DDS-Agent.git",
+    "revision": "73622810d984349b80bbac0ef55fc0b694d62222"
+  }
+}

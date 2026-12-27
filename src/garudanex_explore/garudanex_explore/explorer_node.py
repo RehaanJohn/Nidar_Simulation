@@ -109,7 +109,7 @@ class Explorer(Node):
         TransformListener(self.buf, self, spin_thread=True)
         self.nav = ActionClient(self, NavigateToPose, 'navigate_to_pose')
         self.create_subscription(OccupancyGrid, '/map', self._on_map, map_qos())
-        self.create_subscription(VehicleStatus, '/fmu/out/vehicle_status_v1',
+        self.create_subscription(VehicleStatus, '/fmu/out/vehicle_status',
                                  self._on_status, px4_qos())
         self.status_pub = self.create_publisher(String, '/garudanex/exploration_status', 10)
         self.mark_pub = self.create_publisher(MarkerArray, '/garudanex/frontiers', 10)
@@ -245,7 +245,7 @@ class Explorer(Node):
         # Nav2 returns error_code 0 even on ABORTED - the action status
         # is the only reliable success signal.
         ok = (r.status == GoalStatus.STATUS_SUCCEEDED)
-        return ok, 'status=%d error_code=%d' % (r.status, r.result.error_code)
+        return ok, 'status=%d' % r.status
 
     def run(self):
         self.state = 'WAIT_STACK'

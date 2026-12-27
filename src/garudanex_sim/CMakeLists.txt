@@ -5,7 +5,7 @@ find_package(ament_cmake REQUIRED)
 
 # Configuration-only package: worlds, models and bridge YAML.
 install(
-  DIRECTORY worlds models config launch
+  DIRECTORY worlds models launch
   DESTINATION share/${PROJECT_NAME}
 )
 

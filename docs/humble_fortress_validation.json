@@ -1,0 +1,38 @@
+{
+  "platform": "Ubuntu 22.04 / ROS 2 Humble / Gazebo Fortress 6.18.0",
+  "px4_revision": "b8c541dd7277ed735139d7d1bfb829d61fbe29fb",
+  "explorer": {
+    "goals_reached": 33,
+    "goals_failed": 2,
+    "early_replans": 0,
+    "blacklisted": 2,
+    "duration_s": 649.9,
+    "unresolved_frontiers": 2,
+    "stuck_recoveries": 0,
+    "zones_completed": 24,
+    "coverage": {
+      "known_pct": 61.23,
+      "free_area_m2": 1275.8,
+      "occupied_area_m2": 55.4,
+      "map_w_m": 52.5,
+      "map_h_m": 41.5
+    }
+  },
+  "recorder": {
+    "duration_s": 737.1,
+    "path_length_m": 349.88,
+    "mean_speed_mps": 0.48,
+    "max_speed_mps": 0.9,
+    "closest_obstacle_m": 0.55,
+    "contact_samples": 0,
+    "collision_threshold_m": 0.35,
+    "final_known_pct": 63.72,
+    "free_area_m2": 1284.3,
+    "occupied_area_m2": 57.0,
+    "samples": 736
+  },
+  "initial_known_pct": 0.9,
+  "final_known_pct": 63.72,
+  "return_home": "attempted; timed out after 75 s and canceled",
+  "artifacts": "results/humble_fortress_validation (ignored local run artifacts)"
+}

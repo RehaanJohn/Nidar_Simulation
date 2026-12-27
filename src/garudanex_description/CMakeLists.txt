@@ -6,7 +6,7 @@ find_package(ament_cmake REQUIRED)
 # This package ships no code. Everything is a runtime asset, so the
 # install rules below are the entire point of this file.
 install(
-  DIRECTORY urdf meshes rviz launch
+  DIRECTORY urdf rviz launch
   DESTINATION share/${PROJECT_NAME}
 )
 

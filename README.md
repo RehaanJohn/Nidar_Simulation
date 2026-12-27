@@ -1,24 +1,26 @@
 # GarudaNEX
 
+Nidar_Simulation carries the Humble/Fortress port of [GarudaNEX](https://github.com/princepatel51204-dot/GarudaNEX).
+
 [![build](https://github.com/princepatel51204-dot/GarudaNEX/actions/workflows/build.yml/badge.svg)](https://github.com/princepatel51204-dot/GarudaNEX/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![ROS 2 Jazzy](https://img.shields.io/badge/ROS%202-Jazzy-22314E)
-![PX4 v1.17](https://img.shields.io/badge/PX4-v1.17-1E88E5)
+![ROS 2 Humble](https://img.shields.io/badge/ROS%202-Humble-22314E)
+![PX4 v1.14 + Fortress patch](https://img.shields.io/badge/PX4-v1.14-1E88E5)
 
-Autonomous GPS-denied exploration for a quadrotor UAV - ROS 2 Jazzy, PX4 SITL,
-Gazebo Harmonic. The drone is given no map, no waypoints and no operator input.
-It takes off, builds a 2D occupancy map and a 3D octree of a 60 x 40 m
+Autonomous GPS-denied exploration for a quadrotor UAV - ROS 2 Humble, PX4 SITL,
+Gazebo Fortress. The explorer is given no map or waypoints.
+After manual flight entry, it builds a 2D occupancy map and a 3D octree of a 60 x 40 m
 multi-zone facility, and decides where to fly next by maximising expected
 information gain per unit of traversal cost.
 
-## Demo
+## Historical demo — Jazzy/Harmonic
 
 [![Watch the run](docs/images/fig_trajectory.png)](https://drive.google.com/file/d/1JNC1zzmyb7lha-aQv7NykxdP3TNV22g3/view?usp=sharing)
 
 **[Watch the full autonomous run](https://drive.google.com/file/d/1JNC1zzmyb7lha-aQv7NykxdP3TNV22g3/view?usp=sharing)** - take-off, frontier selection, 3D mapping,
 obstacle avoidance and return-to-home. No map, no waypoints, no operator input.
 
-## Results - single unassisted run
+## Historical results — original Jazzy/Harmonic run
 
 | Metric | Value |
 |---|---|
@@ -41,7 +43,7 @@ obstacle avoidance and return-to-home. No map, no waypoints, no operator input.
 ## Why a 3D LiDAR
 
 The stack flattens a 16-ring 3D scan into a 2D LaserScan for SLAM, but keeps the
-full cloud for the 3D octree and obstacle avoidance. Measured against the world's
+full cloud for the 3D octree. Measured against the world's
 own collision geometry:
 
 | Sensor | Detected | Missed |
@@ -76,7 +78,7 @@ under 1000 cells - the only thing that kills unresolvable-frontier ping-pong.
 
 ## Architecture
 
-    Gazebo Harmonic -> gz_bridge -> /points_raw (PointCloud2)
+    Gazebo Fortress -> gz_bridge -> /points_raw (PointCloud2)
         |-> pointcloud_to_laserscan -> /scan -> slam_toolbox -> /map
         |-> octomap_server -> /octomap_binary (3D)
 
@@ -87,37 +89,45 @@ under 1000 cells - the only thing that kills unresolvable-frontier ping-pong.
     smart_explorer -> NavigateToPose / ComputePathToPose -> Nav2
     run_recorder   -> metrics.csv + summary JSON
 
-Ten ROS 2 packages: garudanex_sim, garudanex_bridge, garudanex_navigation,
+Seven ROS 2 packages: garudanex_sim, garudanex_bridge, garudanex_navigation,
 garudanex_explore, garudanex_mission, garudanex_bringup, garudanex_description.
 
 ## Quickstart
 
-    bash src/garudanex_bringup/scripts/start.sh garudanex_facility
+Ubuntu 22.04, ROS 2 Humble and Gazebo Fortress 6 are the supported target.
+Use the separate, pinned PX4 checkout created by the bootstrap:
 
-    ros2 launch nav2_bringup navigation_launch.py \
-      use_sim_time:=true use_composition:=False \
-      params_file:=$PWD/src/garudanex_navigation/config/nav2_uav.yaml
+```bash
+source /opt/ros/humble/setup.bash
+bash tools/bootstrap_fortress.sh
+bash setup_px4.sh
+colcon build --base-paths src .deps/px4_msgs
+source install/setup.bash
+bash src/garudanex_bringup/scripts/start.sh garudanex_facility
+```
 
-    RUN=~/GarudaNEX/results/run_$(date +%m%d_%H%M); mkdir -p $RUN
-    ros2 run garudanex_explore run_recorder --ros-args \
-      -p use_sim_time:=true -p results_dir:=$RUN
+Then take off and enter offboard mode in PX4, launch navigation with
+`ros2 launch garudanex_navigation navigation.launch.py`, and start the recorder
+and explorer. Full prerequisites, readiness gates and commands are in
+[docs/RUNBOOK.md](docs/RUNBOOK.md).
 
-    ros2 run garudanex_explore smart_explorer --ros-args \
-      -p use_sim_time:=true -p results_dir:=$RUN
-
-Full step-by-step procedure with verification gates: [docs/RUNBOOK.md](docs/RUNBOOK.md)
+Nav2 uses the planar scan for avoidance; the full cloud feeds 3D mapping.
+Arming, takeoff, offboard entry and landing are explicit PX4 console actions.
+[Migration validation](docs/MIGRATION_VALIDATION.md) distinguishes current
+measurements from the historical demonstration below.
 
 ## Measurement methodology
 
 run_recorder is a standalone node, independent of the explorer, sampling at 1 Hz:
 pose from TF, cumulative path length, speed, closest LiDAR return, and grid
 statistics. It writes metrics.csv incrementally and rewrites its summary every
-10 samples, so an interrupted run still yields valid data. Collision evidence is
-the minimum scan range over the run against the 0.38 m robot radius.
+10 samples, so an interrupted run still yields valid data. Scan clearance is a limited proxy; the 0.55 m scan cutoff prevents it from
+independently establishing collision-free flight.
 
 ## Continuous integration
 
-`tools/ci_validate.py` runs on every push. Beyond syntax and manifest checks it
+The Ubuntu 22.04/Humble workflow builds the workspace and runs compatibility
+and bridge tests. `tools/ci_validate.py` runs on every push. Beyond syntax and manifest checks it
 enforces configuration invariants that were each discovered the hard way:
 
 | Guard | Why |

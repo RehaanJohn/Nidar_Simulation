@@ -11,3 +11,8 @@ __pycache__/
 src/garudanex_navigation/maps/
 runs/
 results/
+
+# Isolated simulator dependencies
+.deps/
+
+.runtime/
