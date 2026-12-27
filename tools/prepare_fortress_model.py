@@ -28,6 +28,19 @@ def prepare(px4):
     if frame is not None:
         sensor.remove(frame)
     model.append(link)
+    model.find("link[@name='base_link']").append(ET.fromstring("""
+      <sensor name="airmouse_rgb" type="camera">
+        <pose>0.18 0 0 0 0.18 0</pose>
+        <topic>/airmouse/camera/image</topic>
+        <always_on>false</always_on>
+        <update_rate>15</update_rate>
+        <camera>
+          <horizontal_fov>1.57</horizontal_fov>
+          <image><width>640</width><height>480</height><format>R8G8B8</format></image>
+          <clip><near>0.08</near><far>20</far></clip>
+        </camera>
+      </sensor>
+    """))
     joint = ET.SubElement(model, 'joint', name='lidar_joint', type='fixed')
     ET.SubElement(joint, 'parent').text = 'base_link'
     ET.SubElement(joint, 'child').text = 'link'

@@ -6,6 +6,13 @@ source "$HERE/env.sh"
 WORLD="${1:-garudanex_facility}"
 SPAWN="${2:-0,0,0.15,0,0,0}"
 [ "$WORLD" != garudanex_warehouse_hq ] || SPAWN="${2:-0,4,0.15,0,0,0}"
+if [ "$WORLD" = nidar_airmouse ]; then
+  SPAWN="${2:--6.9925,-7.8048,0.15,0,0,1.570796}"
+  ACTOR_ASSETS="${AIRMOUSE_ACTOR_ASSETS:-/usr/share/gazebo-11/media/models}"
+  [ -r "$ACTOR_ASSETS/stand.dae" ] || { echo 'Install gazebo-common or set AIRMOUSE_ACTOR_ASSETS to a directory containing stand.dae'; exit 1; }
+  export IGN_GAZEBO_RESOURCE_PATH="$ACTOR_ASSETS:$IGN_GAZEBO_RESOURCE_PATH"
+  export IGN_FILE_PATH="$ACTOR_ASSETS:${IGN_FILE_PATH:-}"
+fi
 for cmd in tmux ign python3; do
   command -v "$cmd" >/dev/null || { echo "Missing prerequisite: $cmd"; exit 1; }
 done
@@ -22,7 +29,8 @@ done
 [ -f "$PX4_DIR/Tools/simulation/gz/worlds/$WORLD.sdf" ] || { echo "Unknown world: $WORLD (run setup_px4.sh)"; exit 1; }
 [ -x "$PX4_DIR/build/px4_sitl_default/bin/px4" ] || { echo 'Build isolated PX4 first'; exit 1; }
 "$HERE/stop.sh"
-export PX4_GZ_WORLD="$WORLD" PX4_GZ_MODEL_POSE="$SPAWN"
+# PX4 v1.14 only forwards the pose when spawning an explicit Gazebo model.
+export PX4_GZ_MODEL=x500_lidar_2d PX4_GZ_WORLD="$WORLD" PX4_GZ_MODEL_POSE="$SPAWN"
 # Explicit paths passed as arguments keep whitespace safe.
 printf -v px4cmd '%q ' "$HERE/run_window.sh" px4 bash -c 'set -e; cd "$PX4_DIR"; exec make px4_sitl gz_x500_lidar_2d'
 tmux -L garudanex new-session -d -s garudanex -n px4 "$px4cmd"

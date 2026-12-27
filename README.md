@@ -116,6 +116,42 @@ Arming, takeoff, offboard entry and landing are explicit PX4 console actions.
 [Migration validation](docs/MIGRATION_VALIDATION.md) distinguishes current
 measurements from the historical demonstration below.
 
+## NIDAR AirMouse maze
+
+The `nidar_airmouse` world follows the Figure 2 floor plan with six 2 × 2 m
+survivor areas, a 15 × 15 m footprint and 2.4384 m (8 ft) clearance under the net.
+The only opening is on the south wall at the southwest corner. The aircraft
+starts facing north on the 2 × 2 ft pad at (-6.9925, -7.8048) m.
+S1 stands slightly farther inside its room to keep the entrance route open.
+
+![AirMouse floor plan with numbered survivors and green launch pad](src/garudanex_sim/docs/airmouse_floorplan.png)
+
+After installing the Humble/Fortress prerequisites in the [runbook](docs/RUNBOOK.md),
+install the `gazebo-common` package for its standing human mesh, then run from
+the repo root:
+
+```bash
+bash setup_px4.sh
+colcon build --base-paths src .deps/px4_msgs --packages-select garudanex_sim garudanex_bringup
+bash src/garudanex_bringup/scripts/start.sh nidar_airmouse
+```
+
+If the standing mesh is already installed elsewhere, set
+`AIRMOUSE_ACTOR_ASSETS` to the directory containing `stand.dae`.
+The forward RGB camera publishes 640 × 480 images on `/airmouse/camera/image`
+for a person detector. Six stationary human figures occupy distinct rooms.
+Open the camera in another terminal from the checkout root with
+`bash src/garudanex_bringup/scripts/view_camera.sh`. The viewer clears Snap GTK
+module paths in its own process.
+
+Run `python3 src/garudanex_sim/tools/gen_airmouse.py --seed 42` to vary the
+positions inside the marked areas before startup. Omit `--seed 42` to restore
+the reference placements.
+
+The reference allows 5 minutes for setup and 30 minutes for flight. The world
+defines the route back to the launch pad. Flight timing and landing are managed
+by the mission operator.
+
 ## Measurement methodology
 
 run_recorder is a standalone node, independent of the explorer, sampling at 1 Hz:
