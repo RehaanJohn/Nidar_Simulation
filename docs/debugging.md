@@ -4,7 +4,7 @@
 below do not apply to Humble/Fortress. Use RUNBOOK.md for current commands.
 Humble SLAM runs as a regular node, and takeoff is a PX4 console action.
 
-Sixteen failures encountered building GarudaNEX where every health check
+Sixteen failures encountered building Typhon where every health check
 reported green and nothing worked. Each entry is symptom, cause, fix.
 
 ### 1. slam_toolbox launched as a plain Node

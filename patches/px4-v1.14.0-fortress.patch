@@ -15,7 +15,7 @@ index 1f4693d4c1..c05c857cf8 100644
 -		gz_sub_command="sim"
 -	else
 -		echo "ERROR [init] Gazebo gz please install gz-garden"
-+	# GarudaNEX pins Fortress; never select another installed simulator.
++	# Typhon pins Fortress; never select another installed simulator.
 +	if ! ign gazebo --versions 2>/dev/null | grep -q '^6\.'; then
 +		echo "ERROR [init] Gazebo Fortress 6 is required"
  		exit 1
@@ -401,7 +401,7 @@ index 8462dec6d3..ce1e33fefb 100644
 -		gz-transport12
 -	#QUIET
 -)
-+# GarudaNEX Fortress-only transport dependency.
++# Typhon Fortress-only transport dependency.
 +find_package(ignition-transport11 REQUIRED)
 +set(gz-transport_FOUND TRUE)
 +set(gz-transport_VERSION_MAJOR 11)

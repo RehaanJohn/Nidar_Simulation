@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CI validation for GarudaNEX: syntax, manifests, and tuned-parameter guards.
+"""CI validation for Typhon: syntax, manifests, and tuned-parameter guards.
 
 Runs without ROS installed. Fails loudly if a navigation parameter drifts back
 into a configuration that is known to break the system.
@@ -48,7 +48,7 @@ for f in mans:
 ok("%d package.xml parsed" % len(mans))
 
 print("== world sdf ==")
-worlds = sorted(glob.glob(str(ROOT / "src/garudanex_sim/worlds/*.sdf")))
+worlds = sorted(glob.glob(str(ROOT / "src/typhon_sim/worlds/*.sdf")))
 for f in worlds:
     try:
         ET.parse(f)
@@ -59,7 +59,7 @@ if not worlds:
 ok("%d world files parsed" % len(worlds))
 
 print("== tuned navigation parameters ==")
-NAV = ROOT / "src/garudanex_navigation/config/nav2_uav.yaml"
+NAV = ROOT / "src/typhon_navigation/config/nav2_uav.yaml"
 try:
     cfg = yaml.safe_load(NAV.read_text())
 except Exception as e:

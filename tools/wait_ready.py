@@ -32,7 +32,7 @@ def main():
     from lifecycle_msgs.srv import GetState
 
     rclpy.init()
-    node = rclpy.create_node('garudanex_readiness')
+    node = rclpy.create_node('typhon_readiness')
     buf = tf2_ros.Buffer()
     listener = tf2_ros.TransformListener(buf, node)
     seen = {}

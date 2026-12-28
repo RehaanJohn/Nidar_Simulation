@@ -2,11 +2,11 @@
 # Download pinned sources and build isolated PX4/Fortress and DDS Agent.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-export GARUDANEX_WS="${GARUDANEX_WS:-$ROOT}"
-export PX4_DIR="${PX4_DIR:-$GARUDANEX_WS/.deps/PX4-Autopilot}"
+export TYPHON_WS="${TYPHON_WS:-$ROOT}"
+export PX4_DIR="${PX4_DIR:-$TYPHON_WS/.deps/PX4-Autopilot}"
 command -v ign >/dev/null || { echo 'Install ignition-fortress first'; exit 1; }
 ign gazebo --versions | grep -q '^6\.' || { echo 'Fortress 6 required'; exit 1; }
-python3 - "$GARUDANEX_WS" "$PX4_DIR" <<'PY'
+python3 - "$TYPHON_WS" "$PX4_DIR" <<'PY'
 import json,subprocess,sys
 from pathlib import Path
 root=Path(sys.argv[1]);px4=Path(sys.argv[2])
@@ -25,9 +25,9 @@ if subprocess.run(cmd+['--reverse','--check',str(patch)],capture_output=True).re
     subprocess.run(cmd+['--check',str(patch)],check=True)
     subprocess.run(cmd+[str(patch)],check=True)
 PY
-bash "$GARUDANEX_WS/setup_px4.sh" "$PX4_DIR"
+bash "$TYPHON_WS/setup_px4.sh" "$PX4_DIR"
 make -C "$PX4_DIR" px4_sitl_default -j"${BUILD_JOBS:-4}"
-cmake -S "$GARUDANEX_WS/.deps/Micro-XRCE-DDS-Agent" -B "$GARUDANEX_WS/.deps/agent-build" \
+cmake -S "$TYPHON_WS/.deps/Micro-XRCE-DDS-Agent" -B "$TYPHON_WS/.deps/agent-build" \
   -DCMAKE_C_COMPILER=/usr/bin/gcc -DCMAKE_CXX_COMPILER=/usr/bin/g++ \
   -DUAGENT_BUILD_EXECUTABLE=ON
-cmake --build "$GARUDANEX_WS/.deps/agent-build" -j"${BUILD_JOBS:-4}"
+cmake --build "$TYPHON_WS/.deps/agent-build" -j"${BUILD_JOBS:-4}"

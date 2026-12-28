@@ -8,7 +8,7 @@ __pycache__/
 # SLAM artefacts and recorded runs (regenerable, large)
 *.posegraph
 *.data
-src/garudanex_navigation/maps/
+src/typhon_navigation/maps/
 runs/
 results/
 

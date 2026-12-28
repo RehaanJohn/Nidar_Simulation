@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 class Compatibility(unittest.TestCase):
     def test_configured_plugins_are_exported(self):
         from ament_index_python.packages import get_package_share_directory
-        cfg = yaml.safe_load((ROOT/'src/garudanex_navigation/config/nav2_uav.yaml').read_text())
+        cfg = yaml.safe_load((ROOT/'src/typhon_navigation/config/nav2_uav.yaml').read_text())
         exported = set()
         for package in ['nav2_mppi_controller', 'nav2_navfn_planner', 'nav2_behaviors',
                         'nav2_controller', 'nav2_smoother', 'nav2_waypoint_follower', 'nav2_costmap_2d']:
@@ -34,7 +34,7 @@ class Compatibility(unittest.TestCase):
         from action_msgs.msg import GoalStatus
         from nav2_msgs.action import NavigateToPose
         self.assertFalse(hasattr(NavigateToPose.Result(), 'error_code'))
-        path = ROOT/'src/garudanex_mission/garudanex_mission/mission_executor.py'
+        path = ROOT/'src/typhon_mission/typhon_mission/mission_executor.py'
         spec = importlib.util.spec_from_file_location('mission_executor', path)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
@@ -53,11 +53,11 @@ class Compatibility(unittest.TestCase):
             self.assertEqual(detail, f'status={status}')
 
     def test_sensor_geometry_and_fortress_systems(self):
-        model = ET.parse(ROOT/'src/garudanex_sim/models/lidar_2d_v2/model.sdf')
+        model = ET.parse(ROOT/'src/typhon_sim/models/lidar_2d_v2/model.sdf')
         sensor = model.find('.//sensor')
         self.assertEqual(sensor.findtext('ray/scan/vertical/samples'), '16')
         self.assertEqual(sensor.findtext('pose'), '0 0 0.055 0 0 0')
-        for world in (ROOT/'src/garudanex_sim/worlds').glob('*.sdf'):
+        for world in (ROOT/'src/typhon_sim/worlds').glob('*.sdf'):
             doc = ET.parse(world)
             names = {p.get('name') for p in doc.findall('world/plugin')}
             for system in ['Physics', 'UserCommands', 'Imu', 'Sensors']:

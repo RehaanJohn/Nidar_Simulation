@@ -29,7 +29,7 @@ jobs:
       - name: Static compatibility checks
         run: |
           python3 tools/ci_validate.py
-          find tools src/garudanex_bringup/scripts -name '*.sh' -exec bash -n {} \;
+          find tools src/typhon_bringup/scripts -name '*.sh' -exec bash -n {} \;
       - name: Build and test on Humble
         shell: bash
         run: |
@@ -37,5 +37,5 @@ jobs:
           colcon build --base-paths src .deps/px4_msgs
           source install/setup.bash
           python3 -m unittest discover -s tools/tests -v
-          colcon test --packages-select garudanex_bridge
+          colcon test --packages-select typhon_bridge
           colcon test-result --verbose

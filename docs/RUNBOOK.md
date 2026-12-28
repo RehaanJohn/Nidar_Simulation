@@ -26,19 +26,19 @@ source install/setup.bash
 `dependencies.lock.json` pins PX4, its matching messages and DDS Agent.
 PX4's own submodules remain pinned by its commit. `.deps/` is local and ignored.
 The bootstrap refuses a checkout at a different revision. Set `PX4_DIR` to an
-isolated checkout at the pinned revision, or `GARUDANEX_WS` to this workspace,
+isolated checkout at the pinned revision, or `TYPHON_WS` to this workspace,
 to override defaults. `MICRO_XRCE_AGENT` overrides the agent executable.
 Do not source another workspace containing different `px4_msgs` definitions.
 
 ## Terminal 1: simulation and flight entry
 
 ```bash
-bash src/garudanex_bringup/scripts/start.sh garudanex_facility
+bash src/typhon_bringup/scripts/start.sh typhon_facility
 ```
 
-The dedicated tmux server is `garudanex`. Window `px4` contains its console,
+The dedicated tmux server is `typhon`. Window `px4` contains its console,
 `ros` contains bridges, perception and SLAM; `shell` is a sourced terminal.
-The default world uses local primitive geometry. `garudanex_warehouse_hq`
+The default world uses local primitive geometry. `typhon_warehouse_hq`
 additionally downloads MovAi models from Gazebo Fuel on first use.
 
 In the PX4 console:
@@ -58,10 +58,10 @@ is unsupported. Use `commander land` after the run.
 For headless startup without attaching:
 
 ```bash
-HEADLESS=1 GARUDANEX_RVIZ=0 GARUDANEX_DETACH=1 \
-  bash src/garudanex_bringup/scripts/start.sh garudanex_facility
+HEADLESS=1 TYPHON_RVIZ=0 TYPHON_DETACH=1 \
+  bash src/typhon_bringup/scripts/start.sh typhon_facility
 # Attach later:
-tmux -L garudanex attach -t garudanex
+tmux -L typhon attach -t typhon
 ```
 
 ## Terminal 2: navigation
@@ -69,8 +69,8 @@ tmux -L garudanex attach -t garudanex
 ```bash
 source /opt/ros/humble/setup.bash
 source install/setup.bash
-bash src/garudanex_bringup/scripts/check.sh flight 90
-ros2 launch garudanex_navigation navigation.launch.py
+bash src/typhon_bringup/scripts/check.sh flight 90
+ros2 launch typhon_navigation navigation.launch.py
 ```
 
 Launch navigation once. Its lifecycle manager activates all eight servers.
@@ -86,13 +86,13 @@ Source ROS and `install/setup.bash` in each terminal. Use the same `RUN` path:
 export RUN="$PWD/results/run_$(date +%m%d_%H%M)"
 mkdir -p "$RUN"
 python3 tools/wait_ready.py navigation --timeout 90
-ros2 run garudanex_explore run_recorder --ros-args \
+ros2 run typhon_explore run_recorder --ros-args \
   -p use_sim_time:=true -p results_dir:="$RUN"
 ```
 
 ```bash
 # Set RUN to the directory printed/used in terminal 3.
-ros2 run garudanex_explore smart_explorer --ros-args \
+ros2 run typhon_explore smart_explorer --ros-args \
   -p use_sim_time:=true -p results_dir:="$RUN"
 ```
 
@@ -112,7 +112,7 @@ armed/offboard PX4 status and fresh SLAM transforms.
 ```bash
 python3 tools/ci_validate.py
 python3 -m unittest discover -s tools/tests -v
-colcon test --packages-select garudanex_bridge
+colcon test --packages-select typhon_bridge
 colcon test-result --verbose
 ros2 topic info /scan                # exactly one publisher
 ros2 topic info /points_raw          # full 16-ring cloud
@@ -123,7 +123,7 @@ Land through PX4 before stopping a run. Stop Nav2, recorder and explorer in thei
 terminals, then:
 
 ```bash
-bash src/garudanex_bringup/scripts/stop.sh
+bash src/typhon_bringup/scripts/stop.sh
 ```
 
 Cleanup targets only registered process trees, their dedicated pane process

@@ -7,7 +7,7 @@ existing PX4 checkout and Harmonic installation were preserved.
 
 ## Build and compatibility checks
 
-- All eight workspace packages built: seven GarudaNEX packages plus px4_msgs.
+- All eight workspace packages built: seven Typhon packages plus px4_msgs.
 - Eight C++ tests passed, including seven coordinate-transform tests and
   legacy/versioned PX4 topic naming.
 - Four Python tests passed against installed Humble plugin exports, action

@@ -31,10 +31,10 @@ class ScopedShutdown(unittest.TestCase):
                                         cwd=workspace, start_new_session=True)
             try:
                 (workspace/'.runtime/px4.pid').write_text(str(leader.pid))
-                env = dict(os.environ, GARUDANEX_WS=str(workspace),
+                env = dict(os.environ, TYPHON_WS=str(workspace),
                            PX4_DIR=str(workspace/'.deps/PX4-Autopilot'),
                            PATH=str(workspace)+os.pathsep+os.environ['PATH'])
-                subprocess.run(['bash', str(ROOT/'src/garudanex_bringup/scripts/stop.sh')],
+                subprocess.run(['bash', str(ROOT/'src/typhon_bringup/scripts/stop.sh')],
                                env=env, check=True, timeout=10)
                 self.assertIsNone(sentinel.poll())
                 # An orphan may remain briefly as a zombie until its reaper runs.

@@ -1,8 +1,8 @@
-# GarudaNEX
+# Typhon
 
-Nidar_Simulation carries the Humble/Fortress port of [GarudaNEX](https://github.com/princepatel51204-dot/GarudaNEX).
+Typhon is a ROS 2 Humble and Gazebo Fortress simulation workspace.
 
-[![build](https://github.com/princepatel51204-dot/GarudaNEX/actions/workflows/build.yml/badge.svg)](https://github.com/princepatel51204-dot/GarudaNEX/actions/workflows/build.yml)
+[![build](https://github.com/RehaanJohn/Nidar_Simulation/actions/workflows/build.yml/badge.svg)](https://github.com/RehaanJohn/Nidar_Simulation/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![ROS 2 Humble](https://img.shields.io/badge/ROS%202-Humble-22314E)
 ![PX4 v1.14 + Fortress patch](https://img.shields.io/badge/PX4-v1.14-1E88E5)
@@ -89,8 +89,8 @@ under 1000 cells - the only thing that kills unresolvable-frontier ping-pong.
     smart_explorer -> NavigateToPose / ComputePathToPose -> Nav2
     run_recorder   -> metrics.csv + summary JSON
 
-Seven ROS 2 packages: garudanex_sim, garudanex_bridge, garudanex_navigation,
-garudanex_explore, garudanex_mission, garudanex_bringup, garudanex_description.
+Seven ROS 2 packages: typhon_sim, typhon_bridge, typhon_navigation,
+typhon_explore, typhon_mission, typhon_bringup, typhon_description.
 
 ## Quickstart
 
@@ -103,11 +103,11 @@ bash tools/bootstrap_fortress.sh
 bash setup_px4.sh
 colcon build --base-paths src .deps/px4_msgs
 source install/setup.bash
-bash src/garudanex_bringup/scripts/start.sh garudanex_facility
+bash src/typhon_bringup/scripts/start.sh typhon_facility
 ```
 
 Then take off and enter offboard mode in PX4, launch navigation with
-`ros2 launch garudanex_navigation navigation.launch.py`, and start the recorder
+`ros2 launch typhon_navigation navigation.launch.py`, and start the recorder
 and explorer. Full prerequisites, readiness gates and commands are in
 [docs/RUNBOOK.md](docs/RUNBOOK.md).
 
@@ -124,7 +124,7 @@ The only opening is on the south wall at the southwest corner. The aircraft
 starts facing north on the 2 × 2 ft pad at (-6.9925, -7.8048) m.
 S1 stands slightly farther inside its room to keep the entrance route open.
 
-![AirMouse floor plan with numbered survivors and green launch pad](src/garudanex_sim/docs/airmouse_floorplan.png)
+![AirMouse floor plan with numbered survivors and green launch pad](src/typhon_sim/docs/airmouse_floorplan.png)
 
 After installing the Humble/Fortress prerequisites in the [runbook](docs/RUNBOOK.md),
 install the `gazebo-common` package for its standing human mesh, then run from
@@ -132,8 +132,8 @@ the repo root:
 
 ```bash
 bash setup_px4.sh
-colcon build --base-paths src .deps/px4_msgs --packages-select garudanex_sim garudanex_bringup
-bash src/garudanex_bringup/scripts/start.sh nidar_airmouse
+colcon build --base-paths src .deps/px4_msgs --packages-select typhon_sim typhon_bringup
+bash src/typhon_bringup/scripts/start.sh nidar_airmouse
 ```
 
 If the standing mesh is already installed elsewhere, set
@@ -141,10 +141,10 @@ If the standing mesh is already installed elsewhere, set
 The forward RGB camera publishes 640 × 480 images on `/airmouse/camera/image`
 for a person detector. Six stationary human figures occupy distinct rooms.
 Open the camera in another terminal from the checkout root with
-`bash src/garudanex_bringup/scripts/view_camera.sh`. The viewer clears Snap GTK
+`bash src/typhon_bringup/scripts/view_camera.sh`. The viewer clears Snap GTK
 module paths in its own process.
 
-Run `python3 src/garudanex_sim/tools/gen_airmouse.py --seed 42` to vary the
+Run `python3 src/typhon_sim/tools/gen_airmouse.py --seed 42` to vary the
 positions inside the marked areas before startup. Omit `--seed 42` to restore
 the reference placements.
 

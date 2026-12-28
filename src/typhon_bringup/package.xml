@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>typhon_bringup</name>
+  <version>1.0.0</version>
+  <description>
+    Top-level orchestration for Typhon. Composes the uXRCE-DDS agent, the
+    Gazebo bridge, the robot description and the PX4 bridges into a single
+    launch. Depends on everything; depended on by nothing.
+  </description>
+  <maintainer email="princepatel51204@gmail.com">Prince Patel</maintainer>
+  <license>BSD-3-Clause</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <exec_depend>typhon_description</exec_depend>
+  <exec_depend>typhon_bridge</exec_depend>
+  <exec_depend>typhon_sim</exec_depend>
+  <exec_depend>typhon_navigation</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <export><build_type>ament_cmake</build_type></export>
+  <exec_depend>python3</exec_depend>
+  <exec_depend>ros2cli</exec_depend>
+  <exec_depend>rosgraph_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>px4_msgs</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>lifecycle_msgs</exec_depend>
+</package>
