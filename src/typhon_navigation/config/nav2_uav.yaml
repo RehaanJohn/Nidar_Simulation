@@ -74,7 +74,7 @@ controller_server:
     general_goal_checker:
       stateful: true
       plugin: nav2_controller::SimpleGoalChecker
-      xy_goal_tolerance: 0.25
+      xy_goal_tolerance: 0.15
       yaw_goal_tolerance: 0.25
     FollowPath:
       plugin: nav2_mppi_controller::MPPIController
@@ -266,7 +266,7 @@ planner_server:
     costmap_update_timeout: 1.0
     GridBased:
       plugin: nav2_navfn_planner/NavfnPlanner
-      tolerance: 2.0
+      tolerance: 0.10
       use_astar: false
       allow_unknown: false
 smoother_server:

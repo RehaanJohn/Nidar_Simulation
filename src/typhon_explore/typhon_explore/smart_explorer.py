@@ -51,7 +51,7 @@ class SmartExplorer(Node):
         d('w_path', 0.55);             d('w_turn', 0.35)
         d('zone_size', 12.0);          d('zone_bonus', 0.30)
         d('hysteresis', 1.20);         d('top_k', 8)
-        d('clearance_m', 0.50);        d('min_frontier_cells', 12)
+        d('clearance_m', 0.45);        d('min_frontier_cells', 1)
         d('min_goal_distance', 1.2);   d('goal_timeout', 75.0)
         d('max_failures', 2);          d('blacklist_radius', 1.5)
         d('dry_runs_to_finish', 5);    d('gain_collapse', 0.35)
@@ -83,6 +83,9 @@ class SmartExplorer(Node):
                          history=QoSHistoryPolicy.KEEP_LAST)
         self.grid = None; self.lock = threading.Lock(); self.map_t = 0.0
         self.create_subscription(OccupancyGrid, '/map', self.on_map, qos)
+        self.costmap_info = None
+        self.create_subscription(OccupancyGrid, '/global_costmap/costmap',
+                                 lambda msg: setattr(self, 'costmap_info', msg.info), qos)
         self.flight_state = None
         self.status_at = 0.0
         self.monitoring = False
@@ -134,11 +137,16 @@ class SmartExplorer(Node):
                 return None
             return self.grid.copy(), self.res, self.ox, self.oy
 
-    def w2c(self, x, y):
-        return int((y - self.oy) / self.res), int((x - self.ox) / self.res)
-
-    def c2w(self, r, c):
-        return self.ox + (c + 0.5) * self.res, self.oy + (r + 0.5) * self.res
+    def in_costmap(self, point):
+        # SLAM may grow before Nav2 incorporates the new extent. Keep the
+        # entire NavFn tolerance search inside the planner's current grid.
+        info = self.costmap_info
+        if info is None:
+            return False
+        origin = info.origin.position
+        margin = 0.10 + info.resolution
+        return (margin <= point[0] - origin.x < info.width * info.resolution - margin and
+                margin <= point[1] - origin.y < info.height * info.resolution - margin)
 
     # ---------------- pose ----------------
     def pose(self):
@@ -159,13 +167,15 @@ class SmartExplorer(Node):
         s = self.snap()
         if s is None:
             return [], None
-        g, res, _, _ = s
+        g, res, ox, oy = s
         free = (g >= 0) & (g <= 25)
         occ = g > 65
         unk = g < 0
         nb = np.zeros_like(unk)
-        for ax, sh in ((0, 1), (0, -1), (1, 1), (1, -1)):
-            nb |= np.roll(unk, sh, axis=ax)
+        nb[1:] |= unk[:-1]
+        nb[:-1] |= unk[1:]
+        nb[:, 1:] |= unk[:, :-1]
+        nb[:, :-1] |= unk[:, 1:]
         cand = free & nb
         if not cand.any():
             return [], (g, res)
@@ -201,11 +211,12 @@ class SmartExplorer(Node):
         out = []
         for comp in clusters:
             arr = np.array(comp)
-            r, c = int(arr[:, 0].mean()), int(arr[:, 1].mean())
+            # A concave frontier's centroid may be inside a wall.
+            r, c = arr[np.argmin(np.sum((arr - arr.mean(axis=0)) ** 2, axis=1))]
             gr0, gr1 = max(0, r - kr), min(H - 1, r + kr)
             gc0, gc1 = max(0, c - kr), min(W - 1, c + kr)
             gain = float(boxsum(Iunk, gr0, gc0, gr1, gc1))
-            x, y = self.c2w(r, c)
+            x, y = ox + (c + 0.5) * res, oy + (r + 0.5) * res
             out.append({'p': np.array([x, y]), 'n': len(comp), 'gain': gain})
         return out, (g, res)
 
@@ -306,10 +317,12 @@ class SmartExplorer(Node):
         s = self.snap()
         if s is None:
             return 0.0
-        g, res, _, _ = s
+        g, res, ox, oy = s
         H, W = g.shape
         I = integral(g < 0)
-        r, c = self.w2c(p[0], p[1])
+        r, c = math.floor((p[1] - oy) / res), math.floor((p[0] - ox) / res)
+        if not (0 <= r < H and 0 <= c < W):
+            return 0.0
         k = max(1, int(self.R / res))
         return float(boxsum(I, max(0, r - k), max(0, c - k),
                             min(H - 1, r + k), min(W - 1, c + k)))
@@ -335,6 +348,8 @@ class SmartExplorer(Node):
         return ps
 
     def path_cost(self, p):
+        if not self.in_costmap(p):
+            return None
         g = ComputePathToPose.Goal()
         g.goal = self.stamped(p); g.use_start = False
         try:
@@ -357,6 +372,8 @@ class SmartExplorer(Node):
         if len(pts) < 2:
             return None
         a = np.array([[q.pose.position.x, q.pose.position.y] for q in pts])
+        if np.linalg.norm(a[-1] - p) > 0.20:
+            return None
         return float(np.linalg.norm(np.diff(a, axis=0), axis=1).sum())
 
     def blacklisted(self, p):
@@ -366,7 +383,7 @@ class SmartExplorer(Node):
     def choose(self, here, yaw, current=None):
         fr, _ = self.frontiers()
         base = [f for f in fr
-                if not self.blacklisted(f['p'])
+                if self.in_costmap(f['p']) and not self.blacklisted(f['p'])
                 and np.linalg.norm(f['p'] - here) > self.mind
                 and self.mzone(f['p']) not in self.done_zones]
         fr = [f for f in base if np.linalg.norm(f['p'] - here) < self.maxd]
@@ -441,6 +458,8 @@ class SmartExplorer(Node):
     # ---------------- navigation ----------------
     def drive(self, target, monitor_gain=True):
         self.check_flight()
+        if not self.in_costmap(target['p']):
+            return 'outside costmap'
         g0 = max(1.0, target['gain'])
         yaw = math.atan2(target['p'][1], target['p'][0])
         goal = NavigateToPose.Goal()
@@ -499,7 +518,7 @@ class SmartExplorer(Node):
                 raise RuntimeError('No map received before readiness timeout')
             time.sleep(0.5)
         self.wait_for_altitude()
-        t = Twist(); t.linear.x = 0.5
+        t = Twist(); t.linear.x = 0.25
         self.get_logger().info('bootstrap: seeding SLAM with %.0f s of motion' % self.boot)
         t0 = time.time()
         while time.time() - t0 < self.boot:
@@ -621,11 +640,11 @@ class SmartExplorer(Node):
         self.check_flight()
         self.get_logger().warn('  STUCK - escape maneuver')
         self.stucks += 1
-        t = Twist(); t.linear.x = -0.5
+        t = Twist(); t.linear.x = -0.15
         t0 = time.time()
         while time.time() - t0 < 2.0:
             self.cmd.publish(t); self.pause(0.05)
-        t2 = Twist(); t2.angular.z = 0.9
+        t2 = Twist(); t2.angular.z = 0.35
         t0 = time.time()
         while time.time() - t0 < 1.5:
             self.cmd.publish(t2); self.pause(0.05)

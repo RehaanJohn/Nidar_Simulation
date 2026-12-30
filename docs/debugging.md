@@ -61,9 +61,11 @@ reported green and nothing worked. Each entry is symptom, cause, fix.
 
 ### 9. Frontier clearance window has two hard bounds
 - **Symptom** Either frontiers land in lethal cells, or none are found at all.
-- **Cause** Clearance must be >= robot radius (0.38 m) and < half the narrowest
-  passage (0.80 m for a 1.6 m door). Outside that window it always fails.
-- **Fix** 0.50 m.
+- **Cause** AirMouse corridors leave only 0.50 m from their centre to either wall.
+- **Fix** Use 0.45 m frontier clearance and a 0.42 m planning radius.
+  A single cell can be the entire usable opening. Check the live global
+  costmap bounds before requesting a path. NavFn can search 0.10 m around
+  the goal, so leave that margin plus one grid cell at the map boundary.
 
 ### 10. Frontier livelock at zero distance
 - **Symptom** Same frontier selected 26 times in 8 s; map never changed.
