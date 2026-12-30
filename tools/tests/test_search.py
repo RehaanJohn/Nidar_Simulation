@@ -34,3 +34,11 @@ class Route(unittest.TestCase):
         route = s.plan(np.array([1.,2.95]),0.,np.array([2.,2.]))
         self.assertTrue(route)
         self.assertGreater(min(np.linalg.norm(p-[2.525,3.]) for p in route),.62)
+
+    def test_small_viewpoint_change_at_corner(self):
+        s = Search()
+        origin = np.array([1.,1.5])
+        s.seen[99:102,80:93] = 1
+        route = s.plan(origin,0.)
+        self.assertTrue(route)
+        self.assertLess(np.linalg.norm(route[-1]-origin),.4)

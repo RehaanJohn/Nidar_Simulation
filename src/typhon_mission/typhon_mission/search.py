@@ -41,7 +41,7 @@ class Search:
             cv2.line(mask, start, tuple(end), 1, 2)
         cv2.circle(mask, start, 15, 1, -1)
         self.seen |= mask
-        cv2.circle(self.visits,start,15,1,-1)
+        cv2.circle(self.visits,start,8,1,-1)
         self.hits = cv2.subtract(self.hits, mask)
         valid = ends[((ends>=0)&(ends<SIZE)).all(axis=1)]
         self.hits[valid[:,1],valid[:,0]] = np.minimum(12,self.hits[valid[:,1],valid[:,0]]+4)
@@ -98,7 +98,7 @@ class Search:
             nearby = cv2.boxFilter(unknown,-1,(43,43),normalize=False).ravel()[vertices]
             turn = np.arctan2(coords[:,1]-xy[1],coords[:,0]-xy[0])-yaw
             score = (gain+4*nearby)/(1+distance+.35*(1-np.cos(turn)))
-            valid = (separation>.40)&(self.visits.ravel()[vertices]==0)&(gain>20)&np.isfinite(distance)
+            valid = (separation>.22)&(self.visits.ravel()[vertices]==0)&(gain>20)&np.isfinite(distance)
             for old in self.black:
                 valid &= np.linalg.norm(coords-old,axis=1)>.4
             if not valid.any():
