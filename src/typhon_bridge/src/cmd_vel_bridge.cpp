@@ -150,9 +150,12 @@ private:
     const double age = (now() - last_cmd_time_).seconds();
     const bool fresh = (cmd_count_ > 0) && (age < cmd_timeout_);
 
-    if (fresh) {
-      vx_flu       = clampv(last_cmd_.linear.x,  max_xy_vel_);
-      vy_flu       = clampv(last_cmd_.linear.y,  max_xy_vel_);
+    if (fresh && std::isfinite(last_cmd_.linear.x) && std::isfinite(last_cmd_.linear.y) &&
+        std::isfinite(last_cmd_.angular.z)) {
+      const double speed = std::hypot(last_cmd_.linear.x, last_cmd_.linear.y);
+      const double scale = speed > max_xy_vel_ ? max_xy_vel_ / speed : 1.0;
+      vx_flu = last_cmd_.linear.x * scale;
+      vy_flu = last_cmd_.linear.y * scale;
       yaw_rate_enu = clampv(last_cmd_.angular.z, max_yaw_rate_);
     } else if (cmd_count_ > 0) {
       // A stale command must NOT persist. A drone that keeps flying at 1.5 m/s

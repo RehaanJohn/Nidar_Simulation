@@ -18,9 +18,9 @@ typhon_odom_bridge:
 typhon_cmd_vel_bridge:
   ros__parameters:
     cruise_altitude: 1.5
-    max_xy_velocity: 1.5      # m/s. Low limits keep tilt small, which keeps
-    max_yaw_rate: 0.8         # rad/s   the 2D LiDAR scan near-planar.
-    cmd_timeout: 0.5          # s without /cmd_vel -> hover
+    max_xy_velocity: 0.35      # m/s. Low limits keep tilt small, which keeps
+    max_yaw_rate: 0.45         # rad/s   the 2D LiDAR scan near-planar.
+    cmd_timeout: 0.25          # s without /cmd_vel -> hover
     setpoint_rate: 20.0       # Hz. PX4 drops offboard below ~2 Hz.
     altitude_kp: 1.0          # P gain on altitude error -> Z velocity
     max_z_velocity: 1.0       # m/s climb/descent clamp

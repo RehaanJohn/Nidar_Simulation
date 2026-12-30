@@ -54,7 +54,10 @@ reported green and nothing worked. Each entry is symptom, cause, fix.
 - **Symptom** Every goal fails `208 NO_VALID_PATH`, even 2 m away.
 - **Cause** `range_min` 0.15 m let prop tips and legs return at exactly 0.150 m
   on every beam, forming a closed obstacle ring around the robot.
-- **Fix** `range_min` 0.55 m. Min observed range went 0.150 -> 2.45 m.
+- **Fix** `range_min` 0.39 m covers the X500 rotor sweep. The old 0.55 m filter
+  hid perpendicular wall returns in 1 m corridors. The monitor slows on
+  predicted contact and requests a stop inside 0.45 m. This leaves little
+  braking distance. Check the scan before entering Offboard.
 
 ### 9. Frontier clearance window has two hard bounds
 - **Symptom** Either frontiers land in lethal cells, or none are found at all.

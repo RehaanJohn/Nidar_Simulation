@@ -43,7 +43,9 @@ def generate_launch_description():
             'min_height': -0.25, 'max_height': 0.25,
             'angle_min': -3.14159, 'angle_max': 3.14159,
             'angle_increment': 0.0174533,
-            'range_min': 0.55, 'range_max': 30.0,
+            # Exclude the X500 rotor sweep (~0.386 m) but preserve both
+            # walls of a 1 m aisle and the collision monitor's stop band.
+            'range_min': 0.39, 'range_max': 30.0,
             'scan_time': 0.1,
         }],
         remappings=[('cloud_in', '/points_raw'), ('scan', '/scan')],
