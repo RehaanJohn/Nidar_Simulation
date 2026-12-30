@@ -79,7 +79,7 @@ class Localization(Node):
         msg.twist.twist.linear.x = float(vx*math.cos(yaw)+vy*math.sin(yaw))
         msg.twist.twist.linear.y = float(-vx*math.sin(yaw)+vy*math.cos(yaw))
         self.odom.publish(msg)
-        for frame, z in [('base_link', self.z), ('base_footprint', 0.)]:
+        for frame, z in [('base_footprint', 0.), ('base_link', self.z)]:
             tf = TransformStamped()
             tf.header = msg.header
             tf.child_frame_id = frame
