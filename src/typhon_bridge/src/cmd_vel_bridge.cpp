@@ -30,6 +30,7 @@
 
 #include "typhon_bridge/frame_transforms.hpp"
 #include "typhon_bridge/px4_topics.hpp"
+#include "typhon_bridge/launch_height.hpp"
 
 namespace typhon
 {
@@ -75,13 +76,17 @@ public:
         });
     }
 
+    status_sub_ = create_subscription<LaunchHeight::Status>(
+      px4::topicName<LaunchHeight::Status>("/fmu/out/vehicle_status"), px4_qos,
+      [this](LaunchHeight::Status::SharedPtr msg) { height_.status(*msg); });
+
     lpos_sub_ = create_subscription<VehicleLocalPosition>(
       px4::topicName<VehicleLocalPosition>("/fmu/out/vehicle_local_position"),
       px4_qos,
       [this](VehicleLocalPosition::SharedPtr m) {
         heading_ned_ = m->heading;
-        z_ned_       = m->z;
-        have_state_  = m->xy_valid && m->z_valid;
+        have_state_ = height_.update(*m) && m->xy_valid && std::isfinite(m->heading);
+        z_ned_ = height_.down(m->z);
       });
 
     ocm_pub_ = create_publisher<OffboardControlMode>(
@@ -103,7 +108,7 @@ public:
     RCLCPP_INFO(get_logger(), "  /cmd_vel type   : %s",
                 stamped_ ? "geometry_msgs/TwistStamped"
                          : "geometry_msgs/Twist");
-    RCLCPP_INFO(get_logger(), "  cruise altitude : %.2f m AGL", cruise_alt_);
+    RCLCPP_INFO(get_logger(), "  cruise altitude : %.2f m above launch", cruise_alt_);
     RCLCPP_INFO(get_logger(), "  limits          : %.2f m/s xy, %.2f rad/s yaw",
                 max_xy_vel_, max_yaw_rate_);
     RCLCPP_INFO(get_logger(), "  setpoint rate   : %.1f Hz (PX4 floor is ~2 Hz)",
@@ -125,10 +130,12 @@ private:
 
   void tick()
   {
-    // ---- 1. Heartbeat. ALWAYS. ----
-    // PX4 exits offboard mode if OffboardControlMode stops arriving at ~2 Hz.
-    // position=true  -> we command Z as a position (altitude hold)
-    // velocity=true  -> we command XY as a velocity
+    if (!have_state_) {
+      RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 3000,
+        "waiting for a valid PX4 position and standby launch reference before sending setpoints");
+      return;
+    }
+
     OffboardControlMode ocm{};
     ocm.position     = false;   // MUST be false. See note below.
     ocm.velocity     = true;    // single, unambiguous control level
@@ -137,12 +144,6 @@ private:
     ocm.body_rate    = false;
     ocm.timestamp    = nowUs();
     ocm_pub_->publish(ocm);
-
-    if (!have_state_) {
-      RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 3000,
-        "waiting for a valid PX4 local position before sending setpoints");
-      return;
-    }
 
     // ---- 2. Decide the command ----
     double vx_flu = 0.0, vy_flu = 0.0, yaw_rate_enu = 0.0;
@@ -174,7 +175,7 @@ private:
 
     // ---- 4. Publish ----
     // Altitude hold as a VELOCITY on the Z axis, not a position setpoint.
-    //   current_alt (AGL, +up) = -z_ned
+    //   current_alt (above launch, +up) = -z_ned
     //   NED z velocity is POSITIVE DOWN, so climbing needs a negative value.
     const double current_alt = -z_ned_;
     const double alt_err     = cruise_alt_ - current_alt;   // + means climb
@@ -223,6 +224,8 @@ private:
 
   rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr sub_plain_;
   rclcpp::Subscription<geometry_msgs::msg::TwistStamped>::SharedPtr sub_stamped_;
+  LaunchHeight height_;
+  rclcpp::Subscription<LaunchHeight::Status>::SharedPtr status_sub_;
   rclcpp::Subscription<VehicleLocalPosition>::SharedPtr lpos_sub_;
   rclcpp::Publisher<OffboardControlMode>::SharedPtr ocm_pub_;
   rclcpp::Publisher<TrajectorySetpoint>::SharedPtr sp_pub_;

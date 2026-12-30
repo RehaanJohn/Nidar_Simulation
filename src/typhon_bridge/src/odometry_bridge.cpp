@@ -29,6 +29,7 @@
 
 #include "typhon_bridge/frame_transforms.hpp"
 #include "typhon_bridge/px4_topics.hpp"
+#include "typhon_bridge/launch_height.hpp"
 
 namespace typhon
 {
@@ -71,6 +72,10 @@ public:
       odom_topic, px4_qos,
       std::bind(&OdometryBridge::onOdometry, this, std::placeholders::_1));
 
+    status_sub_ = create_subscription<LaunchHeight::Status>(
+      px4::topicName<LaunchHeight::Status>("/fmu/out/vehicle_status"), px4_qos,
+      [this](LaunchHeight::Status::SharedPtr msg) { height_.status(*msg); });
+
     lpos_sub_ = create_subscription<VehicleLocalPosition>(
       lpos_topic, px4_qos,
       std::bind(&OdometryBridge::onLocalPosition, this, std::placeholders::_1));
@@ -96,7 +101,7 @@ private:
   void onLocalPosition(const VehicleLocalPosition::SharedPtr msg)
   {
     xy_valid_ = msg->xy_valid;
-    z_valid_  = msg->z_valid;
+    z_valid_  = height_.update(*msg);
   }
 
   // ---------------------------------------------------------------- main path
@@ -151,7 +156,7 @@ private:
 
     // ---- position: NED -> ENU ----
     const Eigen::Vector3d p_enu = gf::nedToEnu(
-      {msg->position[0], msg->position[1], msg->position[2]});
+      {msg->position[0], msg->position[1], height_.down(msg->position[2])});
 
     // ---- attitude: (NED->FRD) -> (ENU->FLU) ----
     const Eigen::Quaterniond q_enu_flu =
@@ -322,6 +327,8 @@ private:
   uint64_t rx_count_{0}, tx_count_{0}, dropped_{0}, resets_{0}, last_rx_{0};
 
   rclcpp::Subscription<VehicleOdometry>::SharedPtr odom_sub_;
+  LaunchHeight height_;
+  rclcpp::Subscription<LaunchHeight::Status>::SharedPtr status_sub_;
   rclcpp::Subscription<VehicleLocalPosition>::SharedPtr lpos_sub_;
   rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr odom_pub_;
   std::unique_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
