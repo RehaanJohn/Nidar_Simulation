@@ -118,3 +118,19 @@ colcon test-result --test-result-base build/sar --verbose
 inside, confirmed one person and returned through the entrance. The
 subsequent search changes require separate validation. The ten
 [entrance trials](sar_entry_runs.jsonl) only test entry and return.
+
+## Remaining validation issue
+
+In the [72badb6 test flight](sar_turn_run.json), the drone entered, confirmed
+one person and ran out of reachable viewpoints. Replaying paired scans and
+odometry near simulation second 132 showed occupied cells about 0.80 m
+apart beside that person. The planner requires 0.412 m on each side
+of the centre and checks the full route. A 2.5 cm grid and pose errors
+limit the accuracy of this measurement. It describes the observed map at
+cruise altitude, not a survey of the physical opening.
+
+The full six-person objective is unverified. For the next test, compare
+raw point-cloud slices at the rotor and landing-gear heights with the
+flattened scan before changing the flight envelope. Keep camera evidence
+and the return path checks enabled. Do not infer success from the static
+camera benchmark or from a landing alone.
