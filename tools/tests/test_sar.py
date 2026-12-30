@@ -1,4 +1,5 @@
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 import numpy as np
@@ -9,9 +10,9 @@ class Decision(unittest.TestCase):
     def test_return_cases(self):
         for reason, people, remaining, last in [
             ('six confirmed', [{'id':str(i)} for i in range(6)], .9, 20.),
-            ('reserve or camera unavailable', [], .22, 20.),
-            ('reserve or camera unavailable', [], .9, 1.)]:
-            case = SimpleNamespace(now=lambda:20., trail=[np.array([1.,1.])], xy=np.array([1.,1.]),
+            ('battery reserve', [], .22, 20.),
+            ('camera unavailable', [], .9, 1.)]:
+            case = SimpleNamespace(dest=Path('/nonexistent'), camera_wait=5., v=np.zeros(2), now=lambda:20., trail=[np.array([1.,1.])], xy=np.array([1.,1.]),
                 last_observation=20., phase='SEARCH', return_home=Mock(), distance=4.,
                 people=people, remaining=remaining,last_image=last)
             Rescue.mission(case)

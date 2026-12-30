@@ -8,7 +8,7 @@ import cv2
 import numpy as np
 import rclpy
 from rclpy.node import Node
-from rclpy.qos import qos_profile_sensor_data as sensor
+from rclpy.qos import QoSProfile, ReliabilityPolicy, qos_profile_sensor_data as sensor
 from sensor_msgs.msg import Image, LaserScan
 from nav_msgs.msg import Odometry
 from std_msgs.msg import String
@@ -31,7 +31,8 @@ class Detector(Node):
         self.image = None
         self.create_subscription(Odometry, '/odom', self.history.append, sensor)
         self.create_subscription(LaserScan, '/scan', self.scans.append, sensor)
-        self.create_subscription(Image, '/airmouse/camera/image', self.receive, sensor)
+        latest = QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT)
+        self.create_subscription(Image, '/airmouse/camera/image', self.receive, latest)
         self.out = self.create_publisher(String, '/sar/people', 2)
         self.preview = self.create_publisher(Image, '/sar/preview', 1)
         self.worker = subprocess.Popen([os.environ['SAR_PYTHON'], str(Path(__file__).with_name('worker.py')),

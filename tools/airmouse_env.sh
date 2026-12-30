@@ -21,7 +21,7 @@ export PX4_GZ_MODEL_POSE="-6.9925,-7.8048,0.15,0,0,1.570796"
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=2
 source /opt/ros/humble/setup.bash
 if [[ -n "${PX4_MSGS_SETUP:-}" ]]; then source "$PX4_MSGS_SETUP"; fi
-source "$TYPHON_WS/install/local_setup.bash"
+source "${SAR_INSTALL:-$TYPHON_WS/install}/local_setup.bash"
 export PYTHONPATH="$TYPHON_WS/tools:$TYPHON_WS/src/typhon_localization:$TYPHON_WS/src/typhon_mission:$TYPHON_WS/src/typhon_perception:$PYTHONPATH"
 export SAR_PYTHON="${SAR_PYTHON:-$HOME/Nidar/Human_detection_model/venv/bin/python}"
 export SAR_WEIGHTS="${SAR_WEIGHTS:-$HOME/Nidar/Human_detection_model/yolo11n.pt}"

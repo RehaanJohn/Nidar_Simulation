@@ -28,6 +28,8 @@ class Rescue(Flight):
         self.search = Search()
         self.route = []
         self.trail = []
+        self.inspected = []
+        self.camera_wait = None
         self.people = []
         self.reason = 'searching'
         self.last_image = self.last_report = self.last_observation = -100.
@@ -77,13 +79,19 @@ class Rescue(Flight):
                       reason=self.reason,distance=self.distance)
         text = json.dumps(report,allow_nan=False)
         self.out.publish(String(data=text))
-        (self.dest/'mission_summary.json').write_text(text)
+        pending = self.dest/'summary.tmp'
+        pending.write_text(text)
+        pending.replace(self.dest/'mission_summary.json')
 
     def tick(self):
         t = self.now()
         if self.future and self.future.done():
             try:
                 self.remaining = self.future.result()
+                if self.start:
+                    # PX4's simulated voltage estimator can stay at 100% for
+                    # several minutes. Also budget against the configured drain.
+                    self.remaining = min(self.remaining, max(0., 1-(t-self.start)/1200.))
                 self.checked = t
             except Exception as exc:
                 self.get_logger().error(str(exc))
@@ -101,6 +109,8 @@ class Rescue(Flight):
             self.phase_to('ABORT')
             self.done = True
         super().tick()
+        if self.phase=='ABORT' and self.reason=='searching':
+            self.reason = 'flight safety abort'
         if self.done or t-self.last_report>.4:
             self.last_report = t
             self.record()
@@ -121,6 +131,12 @@ class Rescue(Flight):
         if t-self.last_observation>.19:
             self.search.observe(self.xy,self.points)
             self.last_observation = t
+        if (self.dest/'return.request').exists():
+            self.reason = 'operator return'
+            if self.phase in ('ENTER','HOVER'):
+                self.phase_to('EXIT')
+            elif self.phase in ('SEARCH','INSPECT'):
+                self.return_home(self.reason)
         if self.phase == 'HOVER':
             self.phase_to('ENTER')
         if self.phase in ('ENTER','EXIT'):
@@ -145,9 +161,19 @@ class Rescue(Flight):
             if sum(bool(p['id']) for p in self.people)>=6:
                 self.return_home('six confirmed')
                 return
-            if (self.remaining-.20)*1200 < self.reserve or t-self.last_image>3:
-                self.return_home('reserve or camera unavailable')
+            if (self.remaining-.20)*1200 < self.reserve:
+                self.return_home('battery reserve')
                 return
+            if t-self.last_image > 1.:
+                self.v[:] = 0
+                self.yaw_rate = 0.
+                self.last_progress = t
+                if self.camera_wait is None:
+                    self.camera_wait = t
+                if t-self.camera_wait > 5.:
+                    self.return_home('camera unavailable')
+                return
+            self.camera_wait = None
         if returning and np.linalg.norm(self.xy-ENTRY)<.09:
             self.phase_to('EXIT')
             return
@@ -177,7 +203,8 @@ class Rescue(Flight):
         if self.route and np.linalg.norm(self.route[-1]-self.xy)<.10:
             self.route = []
             self.attempts = 0
-            if not returning:
+            if not returning and all(np.linalg.norm(self.xy-p)>.85 for p in self.inspected):
+                self.inspected.append(self.xy.copy())
                 self.phase_to('INSPECT')
                 return
         if not self.route or (returning and t-self.last_plan>3):

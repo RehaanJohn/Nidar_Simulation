@@ -15,6 +15,20 @@ window() {
     fi
 }
 case "${1:-}" in
+ return)
+    mux has-session -t sar
+    touch "$SAR_BASE/current/return.request"
+    exit ;;
+ status)
+    mux list-windows -t sar
+    [[ ! -s "$SAR_BASE/current/mission_summary.json" ]] || python3 - "$SAR_BASE/current" <<'PYTHON'
+from pathlib import Path
+import json, sys
+report = json.loads((Path(sys.argv[1])/'mission_summary.json').read_text())
+for key in ('phase','elapsed','localization','confirmed','remaining','reserve','reason','result_dir'):
+    print(key, report[key])
+PYTHON
+    exit ;;
  stop)
     for w in $(mux list-windows -t sar -F '#W' 2>/dev/null); do
         mux send-keys -t "sar:$w" C-c || true
@@ -31,8 +45,11 @@ case "${1:-}" in
     exit ;;
  attach) exec tmux -S "$SAR_BASE/server" attach -t sar ;;
  start) ;;
- *) echo 'Usage: tools/airmouse.sh start|mission|attach|stop' >&2; exit 2 ;;
+ *) echo 'Usage: tools/airmouse.sh start|mission|return|status|attach|stop' >&2; exit 2 ;;
 esac
+if [[ "$SAR_MODE" == desktop ]]; then
+    [[ -x "$SAR_PLANNER" ]] || { echo "Set SAR_PLANNER to the Mission Planner executable"; exit 1; }
+fi
 mkdir -p "$SAR_BASE" results
 if mux has-session -t sar 2>/dev/null || grep -q "/tmp/px4-sock-$SAR_INSTANCE$" /proc/net/unix; then
     echo 'Instance already present. Inspect before restarting.' >&2; exit 1
@@ -43,7 +60,7 @@ export SAR_RUN="$(mktemp -d "$TYPHON_WS/results/sar-$(date +%Y%m%d-%H%M%S)-XXXX"
 export ROS_LOG_DIR="$SAR_RUN/ros"
 ln -sfn "$SAR_RUN" "$SAR_BASE/current"
 python3 tools/prepare_sar.py
-window agent "$MICRO_XRCE_AGENT" udp4 -p "$PX4_UXRCE_DDS_PORT"
+window agent env "LD_LIBRARY_PATH=$(dirname "$MICRO_XRCE_AGENT"):$LD_LIBRARY_PATH" "$MICRO_XRCE_AGENT" udp4 -p "$PX4_UXRCE_DDS_PORT"
 window gazebo ign gazebo -r -s "$SAR_RUN/nidar_airmouse.sdf"
 python3 tools/wait_ready.py clock-gz --timeout 45
 window px4 "$SAR_BUILD/bin/px4" -i "$SAR_INSTANCE" -s etc/init.d-posix/rcS
@@ -54,4 +71,12 @@ window localization python3 -m typhon_localization.node --ros-args -p use_sim_ti
 window description ros2 launch typhon_description description.launch.py
 window slam ros2 launch typhon_navigation slam.launch.py
 window detector python3 -m typhon_perception.node --ros-args -p use_sim_time:=true
+if [[ "$SAR_MODE" == desktop ]]; then
+    config="$SAR_RUN/config/missionplannerrs"
+    mkdir -p "$config"
+    printf '{"conn_kind":"Udp","port":%s,"last_tab":"GNSS-DENIED","ros_base_frame":"base_footprint","ros_map_topic":"/map","ros_odometry_topic":"/odom"}\n' "$SAR_GCS" > "$config/settings.json"
+    window planner env XDG_CONFIG_HOME="$SAR_RUN/config" "$SAR_PLANNER"
+    window gui ign gazebo -g
+    window rviz rviz2 -d "$TYPHON_WS/src/typhon_description/rviz/typhon.rviz" --ros-args -p use_sim_time:=true
+fi
 echo "$SAR_RUN"
