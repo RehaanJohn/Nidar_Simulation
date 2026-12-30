@@ -46,11 +46,23 @@ class Search:
         valid = ends[((ends>=0)&(ends<SIZE)).all(axis=1)]
         self.hits[valid[:,1],valid[:,0]] = np.minimum(12,self.hits[valid[:,1],valid[:,0]]+4)
 
+    def save(self, directory):
+        grid = np.where(self.seen,254,205).astype(np.uint8)
+        grid[self.hits>=3] = 0
+        if not cv2.imwrite(str(directory/'search.pgm'),grid[::-1]):
+            raise IOError('Could not write search grid')
+        (directory/'search.yaml').write_text(
+            f'image: search.pgm\nresolution: {CELL}\n'
+            f'origin: [{ORIGIN[0]-CELL/2}, {ORIGIN[1]-CELL/2}, 0]\n'
+            'negate: 0\noccupied_thresh: 0.65\nfree_thresh: 0.196\n')
+
     def plan(self, xy, yaw, home=None):
         obstacle = self.hits>=3
+        # Retain a core even when the camera turns away. Live lidar supplies
+        # the actual outer surface. Avoid inflating the same object twice.
         for centre in self.people.values():
-            cv2.circle(obstacle.view(np.uint8),tuple(cell(centre)),14,1,-1)
-        clear = cv2.distanceTransform((~obstacle).astype(np.uint8),cv2.DIST_L2,5)*CELL
+            cv2.circle(obstacle.view(np.uint8),tuple(cell(centre)),8,1,-1)
+        clear = cv2.distanceTransform((~obstacle).astype(np.uint8),cv2.DIST_L2,cv2.DIST_MASK_PRECISE)*CELL
         safe = (clear>=.412)&self.inside&(self.seen!=0)
         vertices = np.flatnonzero(safe)
         if not len(vertices):

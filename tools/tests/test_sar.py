@@ -42,4 +42,26 @@ class Decision(unittest.TestCase):
         s.people['H01'] = np.array([1.,2.])
         route = s.plan(np.array([1.,1.]),0.,np.array([1.,3.]))
         self.assertTrue(route)
-        self.assertGreater(min(np.linalg.norm(p-s.people['H01']) for p in route),.73)
+        self.assertGreater(min(np.linalg.norm(p-s.people['H01']) for p in route),.59)
+
+    def test_retrace_progress(self):
+        from typhon_mission.sar import retrace, ENTRY
+        outbound = [ENTRY+[0.,i*.08] for i in range(20)]
+        route = retrace(outbound,outbound[8])
+        np.testing.assert_allclose(route[-1],ENTRY)
+        self.assertTrue(all(p[1]<=outbound[8][1] for p in route))
+        self.assertFalse(retrace(outbound,np.array([1.,1.])))
+
+    def test_saved_grid(self):
+        import tempfile
+        import cv2
+        import yaml
+        from typhon_mission.search import Search
+        s = Search()
+        s.seen[0,0] = 1
+        s.hits[1,0] = 5
+        with tempfile.TemporaryDirectory() as d:
+            s.save(Path(d))
+            cfg = yaml.safe_load((Path(d)/'search.yaml').read_text())
+            grid = cv2.imread(str(Path(d)/cfg['image']),0)
+            self.assertEqual(list(grid[::-1][:3,0]),[254,0,205])

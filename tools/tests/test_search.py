@@ -22,3 +22,15 @@ class Route(unittest.TestCase):
         s.seen[:170,:100] = 1
         s.hits[120,:100] = 10
         self.assertFalse(s.plan(np.array([0.,1.1]),0.,np.array([0.,2.9])))
+
+    def test_diagonal_passage_by_person(self):
+        s = Search()
+        s.seen[80:200,60:160] = 1
+        s.hits[80:141,100] = 10
+        y,x = np.ogrid[:680,:680]
+        s.hits[(x-141)**2+(y-160)**2<=9.6**2] = 10
+        s.hits[181,:] = 10
+        s.people['H01'] = np.array([2.52,2.98])
+        route = s.plan(np.array([1.,2.95]),0.,np.array([2.,2.]))
+        self.assertTrue(route)
+        self.assertGreater(min(np.linalg.norm(p-[2.525,3.]) for p in route),.62)

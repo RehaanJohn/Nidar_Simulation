@@ -22,12 +22,24 @@ def reserve(length):
     return 1.4*length/.14+35.
 
 
+def retrace(outbound, xy):
+    if not outbound:
+        return []
+    distances = np.linalg.norm(np.asarray(outbound)-xy,axis=1)
+    nearest = int(distances.argmin())
+    if distances[nearest]>.16:
+        return []
+    start = int(np.argmin(np.linalg.norm(np.asarray(outbound)-ENTRY,axis=1)))
+    return outbound[start:nearest+1][::-1]+[ENTRY] if nearest>=start else []
+
+
 class Rescue(Flight):
     def __init__(self, read_power):
         super().__init__()
         self.search = Search()
         self.route = []
         self.trail = []
+        self.outbound = []
         self.inspected = []
         self.camera_wait = None
         self.people = []
@@ -61,7 +73,7 @@ class Rescue(Flight):
                 if person['id']:
                     centre = np.array(person['xy'])
                     self.search.people[person['id']] = centre
-                    if any(np.linalg.norm(p-centre)<.74 for p in self.route):
+                    if any(np.linalg.norm(p-centre)<.60 for p in self.route):
                         self.route = []
 
     def record(self):
@@ -81,7 +93,8 @@ class Rescue(Flight):
                       people=self.people,confirmed=confirmed,boundary=BOUNDARY,
                       trail=[a.tolist() for a in self.trail[::stride]],
                       route=[a.tolist() for a in self.route[::4]],result_dir=str(self.dest),
-                      outcome='complete' if confirmed==6 and self.phase=='LANDED' else 'partial',
+                      outcome=('aborted' if self.phase=='ABORT' else 'in progress' if self.phase!='LANDED'
+                               else 'complete' if confirmed==6 and self.reason=='six confirmed' else 'partial'),
                       reason=self.reason,distance=self.distance)
         text = json.dumps(report,allow_nan=False)
         self.out.publish(String(data=text))
@@ -125,6 +138,7 @@ class Rescue(Flight):
         self.reason = reason
         self.route = []
         self.attempts = 0
+        self.outbound = [p for p in self.trail if allowed(*p)]
         self.phase_to('RETURN')
         self.last_progress = self.now()
 
@@ -220,9 +234,8 @@ class Rescue(Flight):
                 self.v[:] = 0.
                 if returning:
                     # Retrace validated breadcrumb segments if the grid disconnected.
-                    self.route = self.trail[::-1]
-                    while self.route and self.route[-1][1]<1.:
-                        self.route.pop()
+                    # Never replay the return leg backwards on the next replan.
+                    self.route = retrace(self.outbound,self.xy)
                     if not self.route:
                         self.phase_to('LAND')
                         return
@@ -252,6 +265,7 @@ def main():
             raise SystemExit('Mission aborted')
     finally:
         mission.file.close()
+        mission.search.save(mission.dest)
         mission.pool.shutdown()
         mission.destroy_node()
         rclpy.shutdown()
