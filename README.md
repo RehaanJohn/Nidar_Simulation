@@ -1,6 +1,7 @@
 # Typhon
 
 Typhon is a ROS 2 Humble and Gazebo Fortress simulation workspace.
+For the generated maze, see [AirMouse SAR setup and flight checks](docs/AIRMOUSE_SAR.md).
 
 [![build](https://github.com/RehaanJohn/Nidar_Simulation/actions/workflows/build.yml/badge.svg)](https://github.com/RehaanJohn/Nidar_Simulation/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)

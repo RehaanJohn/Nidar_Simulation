@@ -1,0 +1,20 @@
+{
+    "gate_entries": 1,
+    "gate_exits": 1,
+    "outside_samples": 0,
+    "log": "23_45_35.ulg",
+    "duration_s": 143.656,
+    "gps_free": true,
+    "external_xy": true,
+    "max_inside_m": 3.538683209609985,
+    "gate_offset_m": 0.005743980407714844,
+    "peak_accel": 10.431558609008789,
+    "pad_error_m": 0.015056231990456581,
+    "disarmed": true,
+    "confirmed": 1,
+    "matched": 1,
+    "unmatched": 0,
+    "evidence_pairs": 1,
+    "phase": "LANDED",
+    "reason": "reachable viewpoints exhausted"
+}
