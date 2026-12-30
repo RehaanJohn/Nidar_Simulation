@@ -34,9 +34,14 @@ def generate_launch_description():
         name='lifecycle_manager_navigation', output='screen',
         parameters=[{'use_sim_time': sim, 'autostart': True,
                      'node_names': [name for _, name in servers]}]))
+    from launch.substitutions import PythonExpression
+    profile = LaunchConfiguration('profile')
+    config = PythonExpression(["'facility.yaml' if '", profile, "' == 'facility' else 'nav2_uav.yaml'"])
     return LaunchDescription([
+        DeclareLaunchArgument('profile', default_value='airmouse_sar',
+                              choices=['facility', 'airmouse_sar']),
         DeclareLaunchArgument('use_sim_time', default_value='true'),
         DeclareLaunchArgument('params_file', default_value=PathJoinSubstitution([
-            FindPackageShare('typhon_navigation'), 'config', 'nav2_uav.yaml'])),
+            FindPackageShare('typhon_navigation'), 'config', config])),
         *nodes,
     ])

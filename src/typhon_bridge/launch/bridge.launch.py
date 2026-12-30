@@ -11,11 +11,13 @@ from launch_ros.actions import Node
 
 def generate_launch_description():
     pkg_share = get_package_share_directory('typhon_bridge')
-    params = os.path.join(pkg_share, 'config', 'bridge_params.yaml')
+    params = LaunchConfiguration('params_file')
 
     use_sim_time = LaunchConfiguration('use_sim_time')
 
     return LaunchDescription([
+        DeclareLaunchArgument('params_file', default_value=os.path.join(
+            pkg_share, 'config', 'bridge_params.yaml')),
         DeclareLaunchArgument(
             'use_sim_time',
             default_value='true',
