@@ -17,7 +17,7 @@ from rclpy.action import ActionClient
 from rclpy.qos import (QoSProfile, QoSDurabilityPolicy,
                        QoSReliabilityPolicy, QoSHistoryPolicy)
 from action_msgs.msg import GoalStatus
-from nav_msgs.msg import OccupancyGrid
+from nav_msgs.msg import OccupancyGrid, Odometry
 from px4_msgs.msg import VehicleStatus
 from rclpy.qos import qos_profile_sensor_data
 from geometry_msgs.msg import PoseStamped, Twist, Point
@@ -37,6 +37,10 @@ def boxsum(I, r0, c0, r1, c1):
 
 def wrap(a):
     return (a + math.pi) % (2 * math.pi) - math.pi
+
+
+class FlightStopped(RuntimeError):
+    """Flight authority was lost. Never resume this exploration session."""
 
 
 class SmartExplorer(Node):
@@ -80,10 +84,14 @@ class SmartExplorer(Node):
         self.grid = None; self.lock = threading.Lock(); self.map_t = 0.0
         self.create_subscription(OccupancyGrid, '/map', self.on_map, qos)
         self.flight_state = None
+        self.status_at = 0.0
+        self.monitoring = False
+        self.abort_reason = None
         self.active_goal = None
         self.create_subscription(VehicleStatus, '/fmu/out/vehicle_status',
-                                 lambda msg: setattr(self, 'flight_state', msg),
+                                 self.on_status,
                                  qos_profile_sensor_data)
+        self.create_subscription(Odometry, '/odom', self.on_odom, qos_profile_sensor_data)
         self.viz = self.create_publisher(MarkerArray, '/typhon/frontiers', 1)
         self.cmd = self.create_publisher(Twist, '/cmd_vel_nav', 10)
         self.nav = ActionClient(self, NavigateToPose, 'navigate_to_pose')
@@ -208,14 +216,54 @@ class SmartExplorer(Node):
         except Exception:
             return None
 
+    def on_odom(self, msg):
+        # Vertical component of the body up-axis, independent of yaw.
+        q = msg.pose.pose.orientation
+        up = 1.0 - 2.0 * (q.x ** 2 + q.y ** 2)
+        if self.monitoring and not self.abort_reason and not up >= 0.5:
+            self.abort_reason = 'invalid attitude or tilt exceeds 60 degrees'
+
+    def on_status(self, msg):
+        self.status_at = time.monotonic()
+        self.flight_state = msg
+        if self.monitoring and not self.abort_reason:
+            self.abort_reason = self.flight_error()
+
+    def flight_error(self):
+        state = self.flight_state
+        if state is None or time.monotonic() - self.status_at > 2.0:
+            return 'PX4 status stale'
+        if state.failure_detector_status or state.failsafe:
+            return 'PX4 failure detector or failsafe active'
+        if state.arming_state != VehicleStatus.ARMING_STATE_ARMED:
+            return 'PX4 disarmed'
+        if state.nav_state != VehicleStatus.NAVIGATION_STATE_OFFBOARD:
+            return 'PX4 left Offboard'
+        return None
+
+    def check_flight(self):
+        reason = self.abort_reason or self.flight_error()
+        if reason:
+            self.abort_reason = reason
+            raise FlightStopped(reason)
+
+    def pause(self, seconds):
+        deadline = time.monotonic() + seconds
+        while True:
+            self.check_flight()
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return
+            time.sleep(min(remaining, 0.05))
+
     def wait_for_altitude(self):
         deadline = time.monotonic() + self.ready_timeout
         while rclpy.ok() and time.monotonic() < deadline:
             altitude = self.alt()
             if (altitude is not None and abs(altitude - self.alt_ref) <= 0.25
-                    and self.flight_state is not None
-                    and self.flight_state.arming_state == 2
-                    and self.flight_state.nav_state == 14):
+                    and not self.flight_error()):
+                self.monitoring = True
+                self.check_flight()
                 self.get_logger().info('at cruise altitude %.2f m' % altitude)
                 return
             time.sleep(0.2)
@@ -267,9 +315,11 @@ class SmartExplorer(Node):
                             min(H - 1, r + k), min(W - 1, c + k)))
 
     # ---------------- action helpers ----------------
-    def wait(self, fut, tmo):
+    def wait(self, fut, tmo, monitor=True):
         t0 = time.time()
         while not fut.done():
+            if monitor:
+                self.check_flight()
             if time.time() - t0 > tmo:
                 return False
             time.sleep(0.05)
@@ -390,13 +440,20 @@ class SmartExplorer(Node):
 
     # ---------------- navigation ----------------
     def drive(self, target, monitor_gain=True):
+        self.check_flight()
         g0 = max(1.0, target['gain'])
         yaw = math.atan2(target['p'][1], target['p'][0])
         goal = NavigateToPose.Goal()
         goal.pose = self.stamped(target['p'], yaw)
         f = self.nav.send_goal_async(goal)
-        if not self.wait(f, 8.0):
-            return 'timeout'
+        # A late acceptance must not leave a goal running after an abort.
+        try:
+            if not self.wait(f, 8.0):
+                raise FlightStopped('Nav2 goal acknowledgement timed out')
+        except (FlightStopped, KeyboardInterrupt):
+            if self.wait(f, 2.0, monitor=False):
+                self.active_goal = f.result()
+            raise
         gh = f.result()
         if gh is None or not gh.accepted:
             return 'rejected'
@@ -406,21 +463,24 @@ class SmartExplorer(Node):
         anchor, _ = self.pose()
         anchor_t = t0
         while not rf.done():
+            self.check_flight()
             if time.time() - t0 > self.tmo:
-                gh.cancel_goal_async(); time.sleep(1.0); return 'timeout'
+                gh.cancel_goal_async(); self.pause(1.0); return 'timeout'
             pn, _ = self.pose()
             if pn is not None:
                 if anchor is None or np.linalg.norm(pn - anchor) > self.stuck_m:
                     anchor = pn; anchor_t = time.time()
                 elif time.time() - anchor_t > self.stuck_t:
-                    gh.cancel_goal_async(); time.sleep(0.5)
+                    gh.cancel_goal_async(); self.pause(0.5)
                     self.escape()
                     return 'stuck'
             if monitor_gain and time.time() - t0 > 4.0 and self.gain_at(target['p']) < self.collapse * g0:
-                gh.cancel_goal_async(); time.sleep(0.6)
+                gh.cancel_goal_async(); self.pause(0.6)
                 self.get_logger().info('  gain collapsed -> early replan')
                 return 'seen'
-            time.sleep(0.4)
+            self.pause(0.4)
+        self.active_goal = None
+        self.check_flight()
         r = rf.result()
         if r is None:
             return 'lost'
@@ -443,16 +503,17 @@ class SmartExplorer(Node):
         self.get_logger().info('bootstrap: seeding SLAM with %.0f s of motion' % self.boot)
         t0 = time.time()
         while time.time() - t0 < self.boot:
-            self.cmd.publish(t); time.sleep(0.05)
-        self.cmd.publish(Twist()); time.sleep(2.0)
+            self.cmd.publish(t); self.pause(0.05)
+        self.cmd.publish(Twist()); self.pause(2.0)
         self.t0 = time.time()
         self.home, _ = self.pose()
 
         dry = 0; strikes = 0; current = None
         while rclpy.ok():
+            self.check_flight()
             here, yaw = self.pose()
             if here is None:
-                time.sleep(0.5); continue
+                self.pause(0.5); continue
             self.update_memory(here)
             best, nraw = self.choose(here, yaw, current)
             if best is None:
@@ -460,7 +521,7 @@ class SmartExplorer(Node):
                 self.get_logger().warn('no reachable frontier (dry %d/%d)' % (dry, self.dry_n))
                 if dry >= self.dry_n:
                     break
-                time.sleep(3.0); continue
+                self.pause(3.0); continue
             dry = 0
             self.get_logger().info(
                 'GOTO (%.1f, %.1f) | gain %d | path %.1fm | u %.2f | %d frontiers | visited %d'
@@ -502,15 +563,21 @@ class SmartExplorer(Node):
                     self.get_logger().warn('  blacklisted (%d total)' % len(self.black))
         self.get_logger().info('EXPLORATION COMPLETE | visited %d | blacklisted %d'
                                % (self.visited, len(self.black)))
+        self.check_flight()
         self.finish()
 
-    def finish(self):
+    def stop_motion(self):
+        self.cmd.publish(Twist())
         if self.active_goal is not None:
             try:
-                self.wait(self.active_goal.cancel_goal_async(), 2.0)
+                self.wait(self.active_goal.cancel_goal_async(), 2.0, monitor=False)
             except Exception:
                 pass
             self.active_goal = None
+        self.cmd.publish(Twist())
+
+    def finish(self):
+        self.stop_motion()
         el = time.time() - self.t0
         out = os.path.expanduser(self.get_parameter('results_dir').value)
         os.makedirs(out, exist_ok=True)
@@ -543,6 +610,7 @@ class SmartExplorer(Node):
         with open(os.path.join(out, 'explorer_summary.json'), 'w') as f:
             json.dump(summ, f, indent=2)
         self.get_logger().info('SUMMARY ' + json.dumps(summ))
+        self.check_flight()
         if self.home is not None:
             self.get_logger().info('returning home (%.1f, %.1f)'
                                    % (self.home[0], self.home[1]))
@@ -550,17 +618,18 @@ class SmartExplorer(Node):
         self.get_logger().info('holding altitude (land_on_finish=false)')
 
     def escape(self):
+        self.check_flight()
         self.get_logger().warn('  STUCK - escape maneuver')
         self.stucks += 1
         t = Twist(); t.linear.x = -0.5
         t0 = time.time()
         while time.time() - t0 < 2.0:
-            self.cmd.publish(t); time.sleep(0.05)
+            self.cmd.publish(t); self.pause(0.05)
         t2 = Twist(); t2.angular.z = 0.9
         t0 = time.time()
         while time.time() - t0 < 1.5:
-            self.cmd.publish(t2); time.sleep(0.05)
-        self.cmd.publish(Twist()); time.sleep(1.0)
+            self.cmd.publish(t2); self.pause(0.05)
+        self.cmd.publish(Twist()); self.pause(1.0)
 
 
 
@@ -571,12 +640,10 @@ def main():
     th.start()
     try:
         n.run()
-    except KeyboardInterrupt:
-        n.get_logger().info('interrupted - writing results')
-        try:
-            n.finish()
-        except Exception as e:
-            print('finish failed:', e)
+    except (FlightStopped, KeyboardInterrupt) as exc:
+        n.get_logger().error('Exploration aborted: %s' % (str(exc) or 'interrupted'))
+        n.stop_motion()
+        raise SystemExit(1)
     finally:
         try:
             rclpy.shutdown()
