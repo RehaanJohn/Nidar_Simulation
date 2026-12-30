@@ -42,4 +42,7 @@ window px4 "$SAR_BUILD/bin/px4" -i "$SAR_INSTANCE" -s etc/init.d-posix/rcS
 window sensors ros2 launch typhon_sim gz_bridge.launch.py world:=nidar_airmouse
 window range ros2 run ros_gz_bridge parameter_bridge '/sar/height@sensor_msgs/msg/LaserScan[ignition.msgs.LaserScan'
 window lidar ros2 launch typhon_sim perception_3d.launch.py world:=nidar_airmouse model:=x500_lidar_2d_$SAR_INSTANCE
+window localization python3 -m typhon_localization.node --ros-args -p use_sim_time:=true
+window description ros2 launch typhon_description description.launch.py
+window slam ros2 launch typhon_navigation slam.launch.py
 echo "$SAR_RUN"
