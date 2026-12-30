@@ -30,6 +30,7 @@ mkdir -p "$SAR_BASE" results
 if mux has-session -t sar 2>/dev/null || grep -q "/tmp/px4-sock-$SAR_INSTANCE$" /proc/net/unix; then
     echo 'Instance already present. Inspect before restarting.' >&2; exit 1
 fi
+[[ -x "$SAR_PYTHON" && -r "$SAR_WEIGHTS" ]] || { echo "Set SAR_PYTHON and SAR_WEIGHTS" >&2; exit 1; }
 [[ -x "$MICRO_XRCE_AGENT" && -x "$SAR_BUILD/bin/px4" && -r /usr/share/gazebo-11/media/models/stand.dae ]]
 export SAR_RUN="$(mktemp -d "$TYPHON_WS/results/sar-$(date +%Y%m%d-%H%M%S)-XXXX")"
 export ROS_LOG_DIR="$SAR_RUN/ros"
@@ -45,4 +46,5 @@ window lidar ros2 launch typhon_sim perception_3d.launch.py world:=nidar_airmous
 window localization python3 -m typhon_localization.node --ros-args -p use_sim_time:=true
 window description ros2 launch typhon_description description.launch.py
 window slam ros2 launch typhon_navigation slam.launch.py
+window detector python3 -m typhon_perception.node --ros-args -p use_sim_time:=true
 echo "$SAR_RUN"
