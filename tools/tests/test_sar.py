@@ -65,3 +65,20 @@ class Decision(unittest.TestCase):
             cfg = yaml.safe_load((Path(d)/'search.yaml').read_text())
             grid = cv2.imread(str(Path(d)/cfg['image']),0)
             self.assertEqual(list(grid[::-1][:3,0]),[254,0,205])
+
+    def test_scan_matches_its_own_pose(self):
+        from collections import deque
+        from typhon_mission.flight import Flight
+        from nav_msgs.msg import Odometry
+        from sensor_msgs.msg import LaserScan
+        case = SimpleNamespace(scans=deque(),poses=deque(),received={},now=lambda:2.)
+        scan = LaserScan(ranges=[1.],range_min=.39)
+        scan.header.stamp.sec = 2
+        pose = Odometry()
+        pose.pose.pose.position.x = 2.
+        Flight.observe(case,pose)
+        Flight.observe(case,scan)
+        self.assertFalse(case.received)
+        pose.header.stamp.sec = 2
+        Flight.observe(case,pose)
+        np.testing.assert_allclose(case.points,[[3.,0.]])

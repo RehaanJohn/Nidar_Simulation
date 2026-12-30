@@ -1,4 +1,5 @@
 """Velocity controller exclusively for the private PX4 SITL instances."""
+from collections import deque
 import math
 import os
 import numpy as np
@@ -24,6 +25,8 @@ class Flight(Node):
             raise RuntimeError('Require a private AirMouse simulation')
         self.xy = self.status = self.local = self.att = self.points = None
         self.received = {}
+        self.scans = deque(maxlen=5)
+        self.poses = deque(maxlen=5)
         self.phase = 'WAIT'
         self.since = self.start = self.last_cmd = 0.
         self.v = np.zeros(2)
@@ -43,6 +46,24 @@ class Flight(Node):
         return self.get_clock().now().nanoseconds/1e9
 
     def observe(self, m):
+        # /odom is produced from this exact scan. Using the previous pose
+        # while yawing smears wall tips and can close narrow passages.
+        if isinstance(m, LaserScan):
+            self.scans.append(m)
+        elif isinstance(m, Odometry):
+            self.poses.append(m)
+        if isinstance(m,(LaserScan,Odometry)):
+            for scan in reversed(self.scans):
+                pose = next((p for p in reversed(self.poses)
+                             if p.header.stamp == scan.header.stamp),None)
+                if pose is not None:
+                    self.scans.clear()
+                    self.poses.clear()
+                    self.received[LaserScan] = self.now()
+                    m = pose
+                    break
+            else:
+                return
         self.received[type(m)] = self.now()
         if isinstance(m, VehicleStatus):
             self.status = m
@@ -57,8 +78,7 @@ class Flight(Node):
             self.yaw = 2*math.atan2(p.orientation.z,p.orientation.w)
             vel = m.twist.twist.linear
             self.velocity = np.array([vel.x, vel.y]) @ rotation(self.yaw)
-        elif isinstance(m, LaserScan) and self.xy is not None:
-            self.points = rays(m) @ rotation(self.yaw)+self.xy
+            self.points = rays(scan) @ rotation(self.yaw)+self.xy
 
     def phase_to(self, phase):
         self.phase = phase
