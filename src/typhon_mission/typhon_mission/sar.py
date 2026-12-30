@@ -57,6 +57,12 @@ class Rescue(Flight):
         if data['time'] > self.last_image:
             self.last_image = data['time']
             self.people = data['people']
+            for person in self.people:
+                if person['id']:
+                    centre = np.array(person['xy'])
+                    self.search.people[person['id']] = centre
+                    if any(np.linalg.norm(p-centre)<.74 for p in self.route):
+                        self.route = []
 
     def record(self):
         t = self.now()

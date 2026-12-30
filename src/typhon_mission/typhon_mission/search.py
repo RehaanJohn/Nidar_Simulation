@@ -25,6 +25,7 @@ class Search:
         self.seen = np.zeros_like(self.hits)
         self.visits = np.zeros_like(self.hits)
         self.black = []
+        self.people = {}
         y,x = np.ogrid[:SIZE,:SIZE]
         x,y = x*CELL+ORIGIN[0], y*CELL+ORIGIN[1]
         self.inside = ((x>=LEFT+CLEAR)&(x<=RIGHT-CLEAR)&(y>=GATE+CLEAR)&(y<=TOP-CLEAR))
@@ -47,6 +48,8 @@ class Search:
 
     def plan(self, xy, yaw, home=None):
         obstacle = self.hits>=3
+        for centre in self.people.values():
+            cv2.circle(obstacle.view(np.uint8),tuple(cell(centre)),14,1,-1)
         clear = cv2.distanceTransform((~obstacle).astype(np.uint8),cv2.DIST_L2,5)*CELL
         safe = (clear>=.412)&self.inside&(self.seen!=0)
         vertices = np.flatnonzero(safe)

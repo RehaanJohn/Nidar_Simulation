@@ -21,3 +21,25 @@ class Decision(unittest.TestCase):
     def test_reserve_includes_landing(self):
         self.assertGreater(reserve(0.),20.)
         self.assertGreater(reserve(20.),20./.14+reserve(0.))
+
+    def test_floor_jump(self):
+        from typhon_localization.node import Localization
+        case = SimpleNamespace(up=1., z=None, reference=None, baro=1.2, baro_at=0,
+                               get_clock=lambda: SimpleNamespace(now=lambda:SimpleNamespace(nanoseconds=case.baro_at)))
+        Localization.range(case,SimpleNamespace(ranges=[1.42]))
+        case.baro_at = 100000000
+        case.baro = 1.21
+        Localization.range(case,SimpleNamespace(ranges=[.29]))
+        self.assertAlmostEqual(case.z,1.51)
+        case.baro_at = 3000000000
+        Localization.range(case,SimpleNamespace(ranges=[.29]))
+        self.assertEqual(case.height_at,100000000)
+
+    def test_people_standoff(self):
+        from typhon_mission.search import Search
+        s = Search()
+        s.seen[:240,:240] = 1
+        s.people['H01'] = np.array([1.,2.])
+        route = s.plan(np.array([1.,1.]),0.,np.array([1.,3.]))
+        self.assertTrue(route)
+        self.assertGreater(min(np.linalg.norm(p-s.people['H01']) for p in route),.73)

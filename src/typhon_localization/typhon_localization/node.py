@@ -4,7 +4,7 @@ import numpy as np
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data as sensor
-from px4_msgs.msg import SensorCombined, VehicleOdometry, VehicleAttitude
+from px4_msgs.msg import SensorCombined, VehicleOdometry, VehicleAttitude, VehicleLocalPosition
 from sensor_msgs.msg import LaserScan
 from geometry_msgs.msg import TransformStamped
 from nav_msgs.msg import Odometry
@@ -19,6 +19,9 @@ class Localization(Node):
         self.gyro = self.last_gyro = 0.
         self.stamp = self.last = self.height_at = 0
         self.z = self.alignment = None
+        self.baro = self.reference = None
+        self.baro_at = self.floor_at = 0
+        self.create_subscription(VehicleLocalPosition, '/fmu/out/vehicle_local_position', self.altitude, sensor)
         self.up = 1.
         self.create_subscription(SensorCombined, '/fmu/out/sensor_combined', self.imu, sensor)
         self.create_subscription(VehicleAttitude, '/fmu/out/vehicle_attitude', self.attitude, sensor)
@@ -38,11 +41,30 @@ class Localization(Node):
         if self.alignment is None and self.stamp:
             self.alignment = math.atan2(2*(w*z+x*y), 1-2*(y*y+z*z))
 
+    def altitude(self, m):
+        if m.z_valid and math.isfinite(m.z):
+            self.baro = -m.z
+            self.baro_at = self.get_clock().now().nanoseconds
+
     def range(self, m):
         h = float(np.median(m.ranges))
-        if .04 < h < 3 and self.up > .8:
-            self.z = h*self.up+.08
-            self.height_at = self.get_clock().now().nanoseconds
+        now = self.get_clock().now().nanoseconds
+        if self.up <= .8:
+            return
+        measured = h*self.up+.08
+        # A short beam on a raised object is not an instantaneous descent.
+        # Coast on relative barometric height for at most two seconds.
+        fresh = self.baro is not None and now-self.baro_at < 200000000
+        expected = self.z
+        if fresh and self.reference is not None:
+            expected = self.baro+self.reference
+        if .04 < h < 3 and (expected is None or abs(measured-expected)<.18):
+            self.z = measured
+            self.floor_at = self.height_at = now
+            self.reference = measured-self.baro if fresh else None
+        elif fresh and self.reference is not None and now-self.floor_at < 2000000000:
+            self.z = expected
+            self.height_at = now
 
     def scan(self, m):
         now = self.get_clock().now().nanoseconds
