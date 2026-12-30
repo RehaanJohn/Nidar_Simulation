@@ -15,3 +15,13 @@ Use yolo11n as the simulator default. This fixture tests visibility and
 model selection only. It cannot measure flight recall or false positives.
 The fixture reads actor poses for test generation only. Flight code receives
 camera pixels and range observations.
+
+## Sensor consistency regression
+
+An integrated run produced a clipped shadow box at 0.53 and LiDAR measured
+the wall behind a person. The private SAR world now copies the physical body
+collider to a non-shadow-casting range surface masked from RGB. The centre
+ray in the fixture returned 0.86034 m at a 1.10 m centre distance and 0.24 m
+body radius. The six YOLO11n scores with the mask were .940, .935, .919,
+.926, .926 and .929. Reject edge-clipped boxes, scores below .65 and boxes
+whose tops fall below the expected head region at cruise height.

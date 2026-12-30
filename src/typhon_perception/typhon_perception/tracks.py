@@ -5,7 +5,8 @@ import numpy as np
 
 def project(box, scan, pose):
     x1, y1, x2, y2, confidence, cls = box
-    if cls != 0 or confidence < .5 or x2-x1 < 12 or y2-y1 < 30:
+    if (cls != 0 or confidence < .65 or x2-x1 < 12 or y2-y1 < 30
+            or x1 < 4 or x2 > 636 or y1 > 210):
         return None
     # Camera is 18 cm forward, pitched down 0.18 radians.
     forward = math.cos(.18)-((y1+y2)/2-240)/320*math.sin(.18)
@@ -17,7 +18,7 @@ def project(box, scan, pose):
     if hit.sum()<2:
         return None
     # Median of the closest consistent surface in the centre of the box.
-    depth = float(np.quantile(dx[hit],.35))+.14
+    depth = float(np.quantile(dx[hit],.35))+.22
     if depth>5:
         return None
     lateral = slope*(depth-.18)
