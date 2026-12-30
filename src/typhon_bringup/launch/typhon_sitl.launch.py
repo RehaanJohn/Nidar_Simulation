@@ -61,7 +61,9 @@ def generate_launch_description():
                 PythonLaunchDescriptionSource(
                     PathJoinSubstitution([pkg_bridge, 'launch',
                                           'bridge.launch.py'])),
-                launch_arguments={'use_sim_time': use_sim_time}.items(),
+                launch_arguments={'use_sim_time': use_sim_time, 'params_file':
+                    PathJoinSubstitution([pkg_bridge, 'config', PythonExpression([
+                        "'bridge_params.yaml' if '", world, "' == 'nidar_airmouse' else 'facility.yaml'"])])}.items(),
             ),
         ]),
 
